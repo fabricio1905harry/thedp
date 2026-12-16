@@ -14,6 +14,7 @@ export default async function AddressesPage() {
   const { data: addresses } = await supabase
     .from("addresses")
     .select("id, country, state, city, line1, line2, postal_code, phone")
+    .eq("customer_id", customer.id)
     .order("created_at", { ascending: false });
 
   return (

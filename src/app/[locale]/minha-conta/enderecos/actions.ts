@@ -40,8 +40,8 @@ export async function addAddress(input: AddressInput) {
 }
 
 export async function deleteAddress(addressId: string) {
-  const { supabase } = await requireCustomerId();
-  const { error } = await supabase.from("addresses").delete().eq("id", addressId);
+  const { supabase, customerId } = await requireCustomerId();
+  const { error } = await supabase.from("addresses").delete().eq("id", addressId).eq("customer_id", customerId);
   if (error) throw new Error(error.message);
   revalidatePath("/minha-conta/enderecos");
 }
