@@ -12,6 +12,7 @@ export default async function CheckoutPage() {
   const { data: addresses } = await supabase
     .from("addresses")
     .select("id, country, state, city, line1, postal_code")
+    .eq("customer_id", customer.id)
     .order("created_at", { ascending: false });
   // wholesale application data (delivery address + signup country) as defaults
   const { data: profile } = await supabase

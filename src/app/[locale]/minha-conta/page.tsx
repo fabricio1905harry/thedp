@@ -29,6 +29,8 @@ export default async function MyAccountPage() {
   const { data: orders } = await supabase
     .from("orders")
     .select("id, order_number, status, currency, total, created_at")
+    // only this buyer's orders, also for a staff account (RLS lets staff read every order)
+    .eq("customer_id", customer.id)
     .order("created_at", { ascending: false });
   const dateLocale = { pt: "pt-BR", en: "en-US", es: "es-ES" }[locale] ?? locale;
 
