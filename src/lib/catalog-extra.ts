@@ -228,6 +228,7 @@ const readSizeChartRows = siteCached(async () => {
   return (data ?? []) as {
     id: string; size_br: string; size_us: string | null; size_eu: string | null; letter: string | null;
     aliases: string[] | null; bust_cm: string | null; waist_cm: string | null; hip_cm: string | null;
+    letter_br?: string | null; bust_in?: string | null; waist_in?: string | null; hip_in?: string | null;
     note_en: string | null; note_es: string | null; note_pt: string | null;
   }[];
 }, "size-chart");
@@ -246,6 +247,10 @@ export const getSizeChart = cache(async (locale: string): Promise<SizeChartRow[]
       bust_cm: r.bust_cm,
       waist_cm: r.waist_cm,
       hip_cm: r.hip_cm,
+      letter_br: r.letter_br ?? null,
+      bust_in: r.bust_in ?? null,
+      waist_in: r.waist_in ?? null,
+      hip_in: r.hip_in ?? null,
       note: (locale === "es" ? r.note_es : locale === "pt" ? r.note_pt : r.note_en) || r.note_en || "",
     }));
   } catch {

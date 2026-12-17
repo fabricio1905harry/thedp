@@ -16,6 +16,10 @@ export interface SizeRowInput {
   bust_cm: string;
   waist_cm: string;
   hip_cm: string;
+  letter_br?: string;
+  bust_in?: string;
+  waist_in?: string;
+  hip_in?: string;
   note_en: string;
   note_es: string;
   note_pt: string;
@@ -38,6 +42,10 @@ export async function saveSizeRow(input: SizeRowInput): Promise<Result> {
     bust_cm: clean(input.bust_cm),
     waist_cm: clean(input.waist_cm),
     hip_cm: clean(input.hip_cm),
+    letter_br: clean(input.letter_br ?? ""),
+    bust_in: clean(input.bust_in ?? ""),
+    waist_in: clean(input.waist_in ?? ""),
+    hip_in: clean(input.hip_in ?? ""),
     note_en: clean(input.note_en),
     note_es: clean(input.note_es),
     note_pt: clean(input.note_pt),

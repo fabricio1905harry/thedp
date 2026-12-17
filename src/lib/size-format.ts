@@ -13,6 +13,11 @@ export interface SizeChartRow {
   bust_cm: string | null;
   waist_cm: string | null;
   hip_cm: string | null;
+  /** item 26: Brazilian letter (PP, P, M, G, GG) and the inches of PDF p. 116 (typed, never converted) */
+  letter_br?: string | null;
+  bust_in?: string | null;
+  waist_in?: string | null;
+  hip_in?: string | null;
   note: string;
 }
 

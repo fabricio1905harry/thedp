@@ -4,10 +4,17 @@ import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { cmToIn, type SizeChartRow } from "@/lib/size-format";
 
+/** "88 cm / 34.6 in": typed inches (PDF p. 116) win; otherwise converted from cm. */
+function measure(cm: string | null, inch: string | null | undefined): string {
+  const inches = inch?.trim() || (cm ? cmToIn(cm) : "");
+  const parts = [cm ? `${cm} cm` : "", inches ? `${inches} in` : ""].filter(Boolean);
+  return parts.length > 0 ? parts.join(" / ") : "—";
+}
+
 /** BR / US / letter table with measurements in cm and inches (shared by the modal and the Size Guide page). */
 export function SizeChartTable({ chart }: { chart: SizeChartRow[] }) {
   const t = useTranslations("c2.sizes");
-  const hasMeasures = chart.some((r) => r.bust_cm || r.waist_cm || r.hip_cm);
+  const hasMeasures = chart.some((r) => r.bust_cm || r.waist_cm || r.hip_cm || r.bust_in || r.waist_in || r.hip_in);
   const hasNotes = chart.some((r) => r.note);
   if (chart.length === 0) return null;
   return (
@@ -28,11 +35,11 @@ export function SizeChartTable({ chart }: { chart: SizeChartRow[] }) {
               {chart.map((r) => (
                 <tr key={r.id} className="border-t border-border">
                   <td className="py-2 pr-4 font-medium">{r.letter ?? "—"}</td>
-                  <td className="py-2 pr-4">{r.size_br}</td>
+                  <td className="py-2 pr-4 whitespace-nowrap">{r.size_br}{r.letter_br && r.letter_br !== r.size_br ? ` (${r.letter_br})` : ""}</td>
                   <td className="py-2 pr-4">{r.size_us ?? "—"}</td>
-                  {hasMeasures && <td className="py-2 pr-4 whitespace-nowrap">{r.bust_cm ? `${r.bust_cm} cm / ${cmToIn(r.bust_cm)} in` : "—"}</td>}
-                  {hasMeasures && <td className="py-2 pr-4 whitespace-nowrap">{r.waist_cm ? `${r.waist_cm} cm / ${cmToIn(r.waist_cm)} in` : "—"}</td>}
-                  {hasMeasures && <td className="py-2 pr-4 whitespace-nowrap">{r.hip_cm ? `${r.hip_cm} cm / ${cmToIn(r.hip_cm)} in` : "—"}</td>}
+                  {hasMeasures && <td className="py-2 pr-4 whitespace-nowrap">{measure(r.bust_cm, r.bust_in)}</td>}
+                  {hasMeasures && <td className="py-2 pr-4 whitespace-nowrap">{measure(r.waist_cm, r.waist_in)}</td>}
+                  {hasMeasures && <td className="py-2 pr-4 whitespace-nowrap">{measure(r.hip_cm, r.hip_in)}</td>}
                   {hasNotes && <td className="py-2 text-muted">{r.note}</td>}
                 </tr>
               ))}
