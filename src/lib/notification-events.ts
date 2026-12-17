@@ -69,6 +69,7 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
   { code: "reserve_reminder_8", group: "Reserve", label: "Reserve: saldo vence em 8 dias", description: "Lembrete 8 dias antes do vencimento do saldo.", placeholders: ["buyer_name", "order_number", "order_link", "due_date", "balance", "days"], channels: ["email", "whatsapp"] },
   { code: "reserve_reminder_7", group: "Reserve", label: "Reserve: saldo vence em 7 dias", description: "Lembrete 7 dias antes do vencimento do saldo.", placeholders: ["buyer_name", "order_number", "order_link", "due_date", "balance", "days"], channels: ["email", "whatsapp", "sms"] },
   { code: "reserve_overdue", group: "Reserve", label: "Reserve: saldo em atraso", description: "Enviada quando a data de vencimento passa sem o saldo pago.", placeholders: ["buyer_name", "order_number", "order_link", "due_date"], channels: ["email", "whatsapp"] },
+  { code: "reserve_final_notice", group: "Reserve", label: "Reserve: aviso final de 30 dias", description: "Enviada pela TDP (botão no pedido) depois de 3 tentativas de contato sem resposta. Passados 30 dias, a TDP cancela o pedido, fica com o sinal e libera a mercadoria.", placeholders: ["buyer_name", "order_number", "order_link", "deadline"], channels: ["email"] },
   { code: "reserve_expired", group: "Reserve", label: "Reserve: armazenagem (180 dias após o envio) expirada", description: "Enviada quando os 180 dias de armazenagem depois da data de envio terminam sem o pagamento do saldo.", placeholders: ["buyer_name", "order_number", "order_link"], channels: ["email"] },
   { code: "shipment_created", group: "Envio", label: "Envio criado", description: "Enviada quando o envio DHL é criado (nunca para envios MOCK).", placeholders: ["buyer_name", "order_number", "order_link", "tracking_number", "tracking_link", "carrier"], channels: ["email", "whatsapp"] },
   { code: "in_transit", group: "Envio", label: "Pedido em trânsito", description: "Enviada quando a DHL coleta o pedido.", placeholders: ["buyer_name", "order_number", "order_link", "tracking_number", "tracking_link", "carrier"], channels: ["email", "whatsapp", "sms"] },
@@ -210,6 +211,14 @@ export const EMAIL_DRAFTS: Record<string, DraftSet> = {
       ["The storage period (180 days after the shipping date) for order {order_number} has ended without the balance being paid. Please contact us to decide the next steps."],
       ["El plazo de almacenamiento (180 días después de la fecha de envío) del pedido {order_number} terminó sin que se pagara el saldo. Contáctanos para decidir los próximos pasos."],
       ["O prazo de armazenagem (180 dias após a data de envio) do pedido {order_number} terminou sem o pagamento do saldo. Entre em contato para decidirmos os próximos passos."],
+    ]
+  ),
+  reserve_final_notice: email(
+    ["Final notice — order {order_number}", "Aviso final — pedido {order_number}", "Aviso final — pedido {order_number}"],
+    [
+      ["The storage period for order {order_number} has ended and the balance is still open. We tried to reach you to change the shipping date, without an answer.", "If the balance is not paid or a new date agreed by {deadline}, the order will be canceled, the deposit will not be refunded and the merchandise will be released.", "Order: {order_link}"],
+      ["El plazo de almacenamiento del pedido {order_number} terminó y el saldo sigue pendiente. Intentamos contactarte para cambiar la fecha de envío, sin respuesta.", "Si el saldo no se paga o no se acuerda una nueva fecha hasta el {deadline}, el pedido se cancelará, el depósito no se reembolsará y la mercancía se liberará.", "Pedido: {order_link}"],
+      ["O prazo de armazenagem do pedido {order_number} terminou e o saldo continua em aberto. Tentamos falar com você para mudar a data de envio, sem resposta.", "Se o saldo não for pago ou uma nova data não for combinada até {deadline}, o pedido será cancelado, o sinal não será devolvido e a mercadoria será liberada.", "Pedido: {order_link}"],
     ]
   ),
   shipment_created: email(

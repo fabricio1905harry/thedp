@@ -36,7 +36,7 @@ export default async function ReserveForLaterDeliveryPage() {
         </ul>
         <p className="mt-4 text-xs text-muted">
           {t("termsPrefix")}{" "}
-          <Link href="/politicas/termos" className="underline text-foreground">
+          <Link href="/politicas/termos-de-reserva" className="underline text-foreground">
             {t("termsLink")}
           </Link>
           .

@@ -405,7 +405,7 @@
     "step2Title": "Nós aprovamos",
     "step2Text": "Analisamos e aprovamos a reserva futura.",
     "step3Title": "Pague o depósito",
-    "step3Text": "O depósito aparece como percentual e valor do seu pedido confirmado, por exemplo: depósito a pagar agora 40%, saldo restante 60%.",
+    "step3Text": "O sinal é o custo da mercadoria mais o percentual de reserva definido pela TDP. O seu pedido confirmado mostra só o valor do sinal e o percentual dele sobre o pedido.",
     "step4Title": "Seu pedido fica reservado",
     "step4Text": "Com o depósito confirmado, sua mercadoria é alocada ao seu pedido e o status passa a Reservado para entrega posterior.",
     "step5Title": "Lembretes",

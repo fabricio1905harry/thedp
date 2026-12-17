@@ -23,7 +23,7 @@ export async function applyReserveMode(
   }
 
   const [{ data: order }, { data: items }, { data: setting }] = await Promise.all([
-    supabase.from("orders").select("currency, subtotal").eq("id", orderId).single(),
+    supabase.from("orders").select("currency, subtotal, reserve_fx_rate").eq("id", orderId).single(),
     supabase.from("order_items").select("qty, unit_cost_brl, item_status").eq("order_id", orderId),
     supabase.from("app_settings").select("value").eq("key", "reserve_markup_pct").maybeSingle(),
   ]);
@@ -33,8 +33,12 @@ export async function applyReserveMode(
     .filter((i) => i.item_status === "available" || i.item_status === "requested")
     .reduce((sum, i) => sum + Number(i.qty) * Number(i.unit_cost_brl ?? 0), 0);
 
+  // Item 54: the rate used for the deposit is kept on the order, so the Admin and
+  // the buyer always see the same amount (one rate, one rounding).
   let brlPerUnit = 1;
-  if (order.currency !== "BRL") {
+  if (order.currency !== "BRL" && Number(order.reserve_fx_rate) > 0) {
+    brlPerUnit = Number(order.reserve_fx_rate);
+  } else if (order.currency !== "BRL") {
     const { data: rate } = await supabase
       .from("fx_rates")
       .select("rate")
@@ -53,6 +57,7 @@ export async function applyReserveMode(
     payment_mode: "reserve",
     reserve_amount: reserve.amount,
     reserve_pct_of_sale: reserve.pctOfSale,
+    reserve_fx_rate: order.currency !== "BRL" ? brlPerUnit : null,
   };
   if (opts.desiredDeliveryDate) patch.reserve_desired_delivery_date = opts.desiredDeliveryDate;
   const { error } = await supabase.from("orders").update(patch).eq("id", orderId);

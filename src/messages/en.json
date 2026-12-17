@@ -405,7 +405,7 @@
     "step2Title": "We approve",
     "step2Text": "We review and approve the future reservation.",
     "step3Title": "Pay the deposit",
-    "step3Text": "The deposit is shown as a percentage and an amount of your confirmed order, for example: deposit due now 40%, remaining balance 60%.",
+    "step3Text": "The deposit is the cost of the merchandise plus the reservation percentage set by the TDP. Your confirmed order shows only the deposit amount and its percentage of the order.",
     "step4Title": "Your order is reserved",
     "step4Text": "Once the deposit is confirmed, your merchandise is allocated to your order and its status becomes Reserved for later delivery.",
     "step5Title": "Reminders",

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { extendReserveWindow, setReserveSchedule } from "@/app/admin/envios-futuros/actions";
+import { extendReserveWindow, sendReserveFinalNotice, setReserveSchedule } from "@/app/admin/envios-futuros/actions";
 
 export const RESERVE_STAGE_LABELS: Record<string, string> = {
   reserved: "RESERVADO",
@@ -19,6 +19,7 @@ export function ReserveSchedulePanel({
   desiredDate,
   dueDate,
   expiresAt,
+  finalNoticeAt = null,
   currency,
   deposit,
   balance,
@@ -28,6 +29,7 @@ export function ReserveSchedulePanel({
   desiredDate: string | null;
   dueDate: string | null;
   expiresAt: string | null;
+  finalNoticeAt?: string | null;
   currency: string;
   deposit: number;
   balance: number;
@@ -81,6 +83,32 @@ export function ReserveSchedulePanel({
           Estender
         </button>
       </div>
+      {(stage === "expired" || stage === "overdue") && (
+        <div className="flex flex-wrap items-center gap-2 text-xs border-t border-border pt-3">
+          {finalNoticeAt ? (
+            <span className="text-muted">
+              Aviso final enviado em {new Date(finalNoticeAt).toLocaleDateString("pt-BR")} — prazo até{" "}
+              {new Date(new Date(finalNoticeAt).getTime() + 30 * 86400_000).toLocaleDateString("pt-BR")}. Depois disso, cancelar o pedido (o sinal fica com a TDP) e liberar a mercadoria.
+            </span>
+          ) : (
+            <>
+              <span className="text-muted">Depois de 3 tentativas de contato sem resposta:</span>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  if (confirm("Enviar ao comprador o aviso final de 30 dias? Depois do prazo o pedido é cancelado e o sinal não volta.")) {
+                    run(() => sendReserveFinalNotice(orderId));
+                  }
+                }}
+                className="border border-red-600 text-red-700 px-3 py-1.5 disabled:opacity-40"
+              >
+                Enviar aviso final de 30 dias
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {message && <p className={`text-xs ${message.error ? "text-red-700" : ""}`}>{message.text}</p>}
     </section>
   );
