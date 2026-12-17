@@ -108,6 +108,7 @@
     "email": "Correo electrónico",
     "password": "Contraseña",
     "forgot": "Olvidé mi contraseña",
+    "noAccount": "¿Aún no tienes una cuenta mayorista?",
     "signingIn": "Entrando…",
     "invalidCredentials": "Correo o contraseña incorrectos.",
     "emailNotConfirmed": "Primero confirma tu correo — revisa tu bandeja de entrada.",

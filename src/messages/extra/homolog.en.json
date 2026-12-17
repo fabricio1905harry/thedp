@@ -108,6 +108,7 @@
     "email": "E-mail",
     "password": "Password",
     "forgot": "Forgot my password",
+    "noAccount": "Don't have a wholesale account yet?",
     "signingIn": "Signing in…",
     "invalidCredentials": "Incorrect e-mail or password.",
     "emailNotConfirmed": "Please confirm your e-mail first — check your inbox.",

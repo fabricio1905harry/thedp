@@ -35,6 +35,9 @@ export async function signUpCustomer(_prev: SignUpState, formData: FormData): Pr
   if (formData.get("applicantConfirmed") !== "on") {
     return { status: "error", message: "Please confirm that you are applying as a business/retailer." };
   }
+  if (formData.get("termsAccepted") !== "on") {
+    return { status: "error", message: "Please accept the Terms of use, the Wholesale terms and the Privacy policy." };
+  }
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
     return { status: "error", message: "Sign-up is not available yet." };
   }
@@ -68,6 +71,8 @@ export async function signUpCustomer(_prev: SignUpState, formData: FormData): Pr
           application_message: text(formData, "applicationMessage", 2000) || null,
           referral_code: text(formData, "referralCode", 120) || null,
           applicant_confirmed: "true",
+          // item 11: the DB trigger stores the acceptance date (customers.terms_accepted_at)
+          terms_accepted: "true",
         },
       },
     });

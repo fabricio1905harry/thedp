@@ -8,6 +8,7 @@ import { getCurrentCustomer } from "@/lib/auth";
 import { SITE_MODE_HEADER, type SiteMode } from "@/lib/site-mode";
 import { CmsLink } from "@/components/cms-link";
 import { ContactForm } from "@/components/contact-form";
+import { formatPhone, instagramHandle } from "@/components/footer";
 
 type C = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -27,6 +28,9 @@ export default async function ContatoPage({ searchParams }: { searchParams: Prom
   });
   const byKey = new Map<string, C>(blocks.map((b) => [b.key, b.content]));
   const wa = await getWhatsAppSettings();
+  // item 18: address, e-mail and Instagram come from the footer block (one place to edit)
+  const siteBlocks = await getPublicBlocks("site", operationForSiteMode(siteMode), locale).catch(() => []);
+  const social = (siteBlocks.find((b) => b.key === "social")?.content ?? {}) as C;
 
   const intro = byKey.get("intro");
   const form = byKey.get("form");
@@ -36,7 +40,9 @@ export default async function ContatoPage({ searchParams }: { searchParams: Prom
   // the number of Admin → WhatsApp is the one source; the CMS field is only a fallback
   const waRaw = (wa?.number ?? "") || s(intro?.whatsapp).trim();
   const waHref = waRaw ? (/^https?:/.test(waRaw) ? waRaw : `https://wa.me/${waRaw.replace(/\D/g, "")}`) : "";
-  const email = s(intro?.email).trim();
+  const email = s(intro?.email).trim() || s(social.email).trim();
+  const address = s(social.address).trim();
+  const instagram = s(social.instagram).trim();
   const subjects = ((form?.subjects as C[]) ?? []).map((x) => ({ value: s(x.value), label: s(x.label) }));
 
   return (
@@ -53,12 +59,25 @@ export default async function ContatoPage({ searchParams }: { searchParams: Prom
           <a href={waHref} target="_blank" rel="noopener noreferrer" className="border border-border p-5 hover:border-foreground transition-colors">
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted">WhatsApp</p>
             <p className="mt-2 text-sm">{t("whatsappCta")}</p>
+            {formatPhone(waRaw) && <p className="mt-1 text-sm text-muted">{formatPhone(waRaw)}</p>}
           </a>
         )}
         {email && (
           <a href={`mailto:${email}`} className="border border-border p-5 hover:border-foreground transition-colors">
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted">E-mail</p>
             <p className="mt-2 text-sm break-all">{email}</p>
+          </a>
+        )}
+        {address && (
+          <div className="border border-border p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted">{t("addressLabel")}</p>
+            <p className="mt-2 text-sm whitespace-pre-line">{address}</p>
+          </div>
+        )}
+        {instagram && (
+          <a href={instagram} target="_blank" rel="noopener noreferrer" className="border border-border p-5 hover:border-foreground transition-colors">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted">Instagram</p>
+            <p className="mt-2 text-sm">{instagramHandle(instagram) || instagram}</p>
           </a>
         )}
       </div>

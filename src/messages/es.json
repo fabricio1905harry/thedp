@@ -394,7 +394,8 @@
     "success": "Gracias — recibimos tu mensaje y te responderemos pronto.",
     "errorInvalid": "Completa nombre, un e-mail válido, asunto y mensaje.",
     "errorUnavailable": "No pudimos enviar tu mensaje ahora. Inténtalo de nuevo o contáctanos por WhatsApp.",
-    "whatsappCta": "Habla con nuestro equipo"
+    "whatsappCta": "Habla con nuestro equipo",
+    "addressLabel": "Dirección"
   },
   "reserve": {
     "eyebrow": "Reserva para entrega posterior",
@@ -451,6 +452,11 @@
     "referralPlaceholder": "Nombre o código del representante (opcional)",
     "password": "Contraseña",
     "confirm": "Confirmo que me registro como empresa/minorista.",
+    "termsAccept": "Acepto los",
+    "termsOfUse": "Términos de uso",
+    "wholesaleTerms": "Términos mayoristas",
+    "termsAnd": "y la",
+    "privacyPolicy": "Política de privacidad",
     "submit": "Enviar solicitud",
     "submitting": "Enviando…",
     "successTitle": "Tu cuenta está en revisión.",

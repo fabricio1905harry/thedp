@@ -43,6 +43,7 @@ export async function SiteChrome({
         ? {
             whatsapp: wa?.number || str(social?.whatsapp),
             email: str(social?.email),
+            address: str(social?.address),
             instagram: str(social?.instagram),
             linkedin: str(social?.linkedin),
           }

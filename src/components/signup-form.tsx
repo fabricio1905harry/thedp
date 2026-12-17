@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { signUpCustomer, type SignUpState } from "@/app/[locale]/cadastro/actions";
 import { CountrySelect } from "@/components/country-select";
+import { Link } from "@/i18n/navigation";
 
 const initialState: SignUpState = { status: "idle" };
 const FIELD = "w-full border border-border bg-background px-3 py-2.5 text-sm focus:outline-none focus:border-foreground";
@@ -119,6 +120,17 @@ export function SignupForm() {
       <label className="sm:col-span-2 flex items-start gap-2 text-xs leading-relaxed">
         <input type="checkbox" name="applicantConfirmed" required className="mt-0.5" />
         {t("confirm")}
+      </label>
+
+      <label className="sm:col-span-2 flex items-start gap-2 text-xs leading-relaxed">
+        <input type="checkbox" name="termsAccepted" required className="mt-0.5" />
+        <span>
+          {t("termsAccept")}{" "}
+          <Link href="/politicas/termos" target="_blank" className="underline">{t("termsOfUse")}</Link>,{" "}
+          <Link href="/politicas/termos-de-atacado" target="_blank" className="underline">{t("wholesaleTerms")}</Link>{" "}
+          {t("termsAnd")}{" "}
+          <Link href="/politicas/privacidade" target="_blank" className="underline">{t("privacyPolicy")}</Link>.
+        </span>
       </label>
 
       {state.status === "error" && <p className="sm:col-span-2 text-sm text-accent font-medium">{state.message}</p>}

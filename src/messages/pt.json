@@ -394,7 +394,8 @@
     "success": "Obrigado — recebemos sua mensagem e retornaremos em breve.",
     "errorInvalid": "Preencha nome, um e-mail válido, assunto e mensagem.",
     "errorUnavailable": "Não foi possível enviar sua mensagem agora. Tente novamente ou fale conosco pelo WhatsApp.",
-    "whatsappCta": "Fale com nossa equipe"
+    "whatsappCta": "Fale com nossa equipe",
+    "addressLabel": "Endereço"
   },
   "reserve": {
     "eyebrow": "Reserva para entrega posterior",
@@ -451,6 +452,11 @@
     "referralPlaceholder": "Nome ou código do representante (opcional)",
     "password": "Senha",
     "confirm": "Confirmo que estou me cadastrando como empresa/lojista.",
+    "termsAccept": "Aceito os",
+    "termsOfUse": "Termos de uso",
+    "wholesaleTerms": "Termos de atacado",
+    "termsAnd": "e a",
+    "privacyPolicy": "Política de privacidade",
     "submit": "Enviar solicitação",
     "submitting": "Enviando…",
     "successTitle": "Sua conta está em análise.",

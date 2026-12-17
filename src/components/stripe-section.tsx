@@ -1,3 +1,5 @@
+import { internalToken } from "@/lib/internal-token";
+
 interface StripeStatus {
   mode: "test" | "live" | "unset";
   secretKey: boolean;
@@ -9,7 +11,11 @@ async function checkSite(): Promise<{ state: "unset" | "unreachable" | "ok"; url
   const url = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
   if (!url) return { state: "unset" };
   try {
-    const res = await fetch(`${url}/api/stripe/status`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const res = await fetch(`${url}/api/stripe/status`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(4000),
+      headers: { "x-tdp-internal": internalToken("stripe-status") ?? "" },
+    });
     if (!res.ok) return { state: "unreachable", url };
     return { state: "ok", url, status: (await res.json()) as StripeStatus };
   } catch {

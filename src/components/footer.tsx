@@ -6,9 +6,23 @@ import type { SiteMode } from "@/lib/site-mode";
 export interface FooterContent {
   tagline: string;
   links: { group: string; label: string; href: string }[];
-  social: { whatsapp: string; email: string; instagram: string; linkedin: string } | null;
+  social: { whatsapp: string; email: string; address: string; instagram: string; linkedin: string } | null;
   newsletter: { title: string; text: string; placeholder: string; button: string; success: string } | null;
   nationalNotice: string;
+}
+
+/** "+5511975505760" → "+55 11 97550-5760" (Brazilian mobile); anything else is shown as typed. */
+export function formatPhone(raw: string): string {
+  if (/^https?:/.test(raw)) return "";
+  const d = raw.replace(/\D/g, "");
+  const m = d.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
+  return m ? `+55 ${m[1]} ${m[2]}-${m[3]}` : raw;
+}
+
+/** Instagram URL → "@handle". */
+export function instagramHandle(url: string): string {
+  const m = url.match(/instagram\.com\/([^/?#]+)/i);
+  return m ? `@${m[1]}` : "";
 }
 
 /** Links that only make sense on the international (wholesale) site. */
@@ -69,7 +83,7 @@ export function Footer({
               {whatsapp && (
                 <li>
                   <a href={externalHref(whatsapp, "wa")} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">
-                    WhatsApp
+                    WhatsApp {formatPhone(whatsapp)}
                   </a>
                 </li>
               )}
@@ -80,10 +94,11 @@ export function Footer({
                   </a>
                 </li>
               )}
+              {social?.address && <li className="whitespace-pre-line">{social.address}</li>}
               {social?.instagram && (
                 <li>
                   <a href={social.instagram} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">
-                    Instagram
+                    Instagram {instagramHandle(social.instagram)}
                   </a>
                 </li>
               )}

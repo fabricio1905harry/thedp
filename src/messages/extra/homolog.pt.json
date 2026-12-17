@@ -108,6 +108,7 @@
     "email": "E-mail",
     "password": "Senha",
     "forgot": "Esqueci minha senha",
+    "noAccount": "Ainda não tem conta de atacado?",
     "signingIn": "Entrando…",
     "invalidCredentials": "E-mail ou senha incorretos.",
     "emailNotConfirmed": "Confirme seu e-mail primeiro — veja sua caixa de entrada.",
