@@ -335,7 +335,7 @@ export const BLOCK_DEFS: BlockDef[] = [
     scope: "home",
     key: "featured_products",
     label: "Produtos em destaque",
-    description: "Produtos escolhidos manualmente (slug = o endereço do produto, mostrado em Admin → Produtos).",
+    description: "Produtos escolhidos manualmente: slug, endereço do produto ou código TDP (um por linha). Vazio = produtos marcados como Destaque em Admin → Produtos; sem nenhum marcado, mostra os mais recentes.",
     defaultActive: true,
     defaultSort: 70,
     defaultOperations: ALL_OPERATIONS,
@@ -343,7 +343,7 @@ export const BLOCK_DEFS: BlockDef[] = [
     fields: [
       text("title", "Título"),
       { key: "count", label: "Quantidade de produtos", kind: "number" },
-      { key: "slugs", label: "Produtos — um slug por linha, na ordem de exibição", kind: "slugs" },
+      { key: "slugs", label: "Produtos — slug, endereço ou código TDP, um por linha, na ordem de exibição", kind: "slugs" },
     ],
     defaults: {
       title: t("Featured products", "Productos destacados", "Produtos em destaque"),

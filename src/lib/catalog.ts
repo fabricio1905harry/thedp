@@ -444,11 +444,43 @@ export function pickBestSellers(catalog: ShopProduct[], count: number): ShopProd
   return [...ranked, ...rest].slice(0, count);
 }
 
-/** Manual module selection: keeps the given order, skips unknown/unavailable products. */
+/**
+ * Manual module selection: keeps the given order, skips unknown/unavailable products.
+ * Each entry may be the product slug, the product address (full URL or /product/<slug>) or the
+ * TDP code (TDP00012) — item 39c: the team pasted addresses/codes and the module came out empty.
+ */
 export function pickBySlugs(catalog: ShopProduct[], slugs: string[], count: number): ShopProduct[] {
-  const bySlug = new Map(catalog.map((p) => [p.slug, p]));
-  return slugs
-    .map((slug) => bySlug.get(slug))
-    .filter((p): p is ShopProduct => Boolean(p) && !p!.soldOut)
-    .slice(0, count);
+  const bySlug = new Map(catalog.map((p) => [p.slug.toLowerCase(), p]));
+  const seen = new Set<string>();
+  const out: ShopProduct[] = [];
+  for (const raw of slugs) {
+    const entry = String(raw ?? "").trim();
+    if (!entry) continue;
+    const last = entry.split(/[?#]/)[0].replace(/\/+$/, "").split("/").pop()?.toLowerCase() ?? "";
+    let product = bySlug.get(last);
+    const code = /^tdp\s*0*(\d+)$/i.exec(last.replace(/[-_]/g, ""));
+    if (!product && code) {
+      const re = new RegExp(`\\bTDP\\s*0*${code[1]}\\b`, "i");
+      product = catalog.find((p) => re.test(p.title) || re.test(p.titleEn ?? "") || re.test(p.slug.replace(/-/g, " ")));
+    }
+    if (!product || product.soldOut || seen.has(product.id)) continue;
+    seen.add(product.id);
+    out.push(product);
+    if (out.length >= count) break;
+  }
+  return out;
+}
+
+/**
+ * "Produtos em destaque" (item 39c): the products listed in the module; when none is listed (or none
+ * of them is available) → products marked "Destaque" in Admin › Produtos; and when there are none
+ * either → the newest available products, so a module that is ON never disappears silently.
+ */
+export function pickFeatured(catalog: ShopProduct[], slugs: string[], count: number): ShopProduct[] {
+  const manual = slugs.length > 0 ? pickBySlugs(catalog, slugs, count) : [];
+  if (manual.length > 0) return manual;
+  const available = catalog.filter((p) => !p.soldOut);
+  const flagged = available.filter((p) => p.isFeatured);
+  if (flagged.length > 0) return flagged.slice(0, count);
+  return [...available].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, count);
 }
