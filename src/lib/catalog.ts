@@ -241,7 +241,7 @@ export async function getProductDetail(
   const imageColorKeys = (imageRows ?? []).map((img) => (img.color_key as string | null) ?? null);
   const primaryImage = images[0] ?? null;
   // items 12/53: the EN/ES site never shows the Portuguese description (ES falls back to EN)
-  const description =
+  const rawDescription =
     (locale === "es"
       ? full?.description_es || full?.description_en
       : locale === "en"
@@ -249,6 +249,8 @@ export async function getProductDetail(
         : full?.description || full?.description_en) || null;
   const reference = full?.tdp_ref || (full?.source_id ? `TDP${full.source_id}` : null);
   const composition = localizedComposition(full?.composition ?? null, locale);
+  // item 45: composition and the TDP code have their own lines on the page — not repeated in the text
+  const description = cleanDescription(rawDescription, [full?.composition ?? null, composition, reference]);
   const originCountry = full?.origin_country ?? "BR";
 
   if (!approved) {
@@ -442,6 +444,21 @@ export function pickBestSellers(catalog: ShopProduct[], count: number): ShopProd
     .filter((p) => p.sales === 0)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   return [...ranked, ...rest].slice(0, count);
+}
+
+/** Removes "Composição: …"/"Composition: …" lines and repeated composition/code text from a description. */
+export function cleanDescription(text: string | null, repeated: (string | null)[]): string | null {
+  if (!text) return null;
+  let out = text
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(composi[çc][ãa]o|composition|composici[óo]n|material|tecido|fabric|tejido|ref\.?|refer[êe]ncia|reference|referencia)\s*:/i.test(line))
+    .join("\n");
+  for (const r of repeated) {
+    const v = r?.trim();
+    if (v && v.length >= 4) out = out.split(v).join("");
+  }
+  out = out.replace(/[ \t]+([.,;])/g, "$1").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  return out || null;
 }
 
 /**

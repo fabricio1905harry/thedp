@@ -412,7 +412,7 @@ export const BLOCK_DEFS: BlockDef[] = [
       url("cta_link", "Link do “Ver tudo”"),
     ],
     defaults: {
-      title: t("Shop the look", "Compra el look", "Shop the look"),
+      title: t("Shop the look", "Compra el look", "Compre o look"),
       count: 3,
       cta_text: t("All lookbooks", "Todos los lookbooks", "Todos os lookbooks"),
       cta_link: "/lookbooks",

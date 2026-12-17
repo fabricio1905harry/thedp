@@ -152,14 +152,9 @@ export default async function ProductPage({
 
         <div className="mt-10">
           <Accordion title={t("accDetails")} open>
-            {/* P46: the TDP reference is part of the description (no longer under the title) */}
-            {(product.description || product.reference) && (
-              <p>
-                {product.description}
-                {product.description && product.reference ? " " : ""}
-                {product.reference && <span className="whitespace-nowrap">Ref. {product.reference}</span>}
-              </p>
-            )}
+            {/* P46 / item 45: description, then the TDP code on its own line */}
+            {product.description && <p className="whitespace-pre-line">{product.description}</p>}
+            {product.reference && <p className="whitespace-nowrap">Ref. {product.reference}</p>}
             {product.composition && (
               <p>
                 <span className="text-foreground">{t("composition")}:</span> {product.composition}

@@ -107,7 +107,7 @@ export default function CartPage() {
         </button>
       ) : (
         <Link
-          href="/checkout"
+          href="/finalizar-pedido"
           className="btn-primary block text-center mt-8 py-3 text-sm uppercase tracking-wide font-medium"
         >
           {t("proceedToCheckout")}

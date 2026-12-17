@@ -7,7 +7,7 @@ import { Link } from "@/i18n/navigation";
 import { useCart } from "@/components/cart-provider";
 import { useCurrency } from "@/components/currency-provider";
 import { formatCurrency, pickPrice } from "@/lib/currency";
-import { placeOrderServerAction } from "@/app/[locale]/checkout/actions";
+import { placeOrderServerAction } from "@/app/[locale]/finalizar-pedido/actions";
 import { ShipSmartAddress } from "@/lib/shipsmart";
 import { CartThumb } from "@/components/cart-thumb";
 import { CountrySelect } from "@/components/country-select";
