@@ -32,7 +32,7 @@ export function normalizeFxSettings(value: unknown): FxAutoSettings {
   return {
     enabled: v.enabled !== false,
     source: v.source === "ptax" ? "ptax" : "ecb",
-    frequency: v.frequency === "weekly" ? "weekly" : "daily",
+    frequency: v.frequency === "daily" ? "daily" : "weekly",
     last_run: lr && typeof lr === "object" && lr.at ? lr : null,
   };
 }

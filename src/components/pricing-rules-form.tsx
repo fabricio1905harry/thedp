@@ -111,7 +111,7 @@ export function PricingRulesForm({ initial, autoRates }: { initial: PricingRules
             <label className="space-y-1">
               <span>Origem do câmbio</span>
               <select className={full} value={rules.fx_mode} onChange={(e) => set("fx_mode", e.target.value as PricingRules["fx_mode"])}>
-                <option value="manual">Fixo (desta tela)</option>
+                <option value="manual">Fixo (atualização semanal)</option>
                 <option value="auto">Automático (Admin → Câmbio)</option>
               </select>
             </label>
@@ -132,11 +132,15 @@ export function PricingRulesForm({ initial, autoRates }: { initial: PricingRules
               </select>
             </label>
           </div>
-          {rules.fx_mode === "auto" && (
-            <p className="text-xs text-muted">
-              Câmbio automático atual: USD {autoRates.usd ?? "—"} · EUR {autoRates.eur ?? "—"}. Os valores fixos acima só são usados se não houver cotação.
-            </p>
-          )}
+          <p className="text-sm border border-foreground px-3 py-2 inline-block">
+            <strong>Câmbio em uso:</strong> USD R$ {rates.usd.toFixed(4).replace(".", ",")} · EUR R$ {rates.eur.toFixed(4).replace(".", ",")}
+            {rules.fx_mode === "manual" ? " — fixo (atualizado automaticamente toda semana)" : " — automático (última cotação)"}
+          </p>
+          <p className="text-xs text-muted">
+            {rules.fx_mode === "manual"
+              ? "O câmbio fixo é o mesmo usado em pagamentos, taxa bancária e conversões. A atualização semanal de Admin → Câmbio grava a nova cotação aqui; editar e salvar estes campos também atualiza Admin → Câmbio."
+              : `Câmbio automático atual: USD ${autoRates.usd ?? "—"} · EUR ${autoRates.eur ?? "—"}. Os valores fixos acima só são usados se não houver cotação.`}
+          </p>
         </section>
 
         <section className="border border-border p-4 space-y-3">

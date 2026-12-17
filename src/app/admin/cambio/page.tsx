@@ -3,10 +3,17 @@ import { FxRateField } from "@/components/fx-rate-field";
 import { FxUpdateNowButton } from "@/components/fx-update-now-button";
 import { FxSettingsForm } from "@/components/fx-settings-form";
 import { getFxSettings } from "@/lib/fx-auto";
+import { createServiceRoleClient } from "@/lib/supabase/server";
 
 export default async function AdminCambioPage() {
   const rates = await getLatestFxRates();
   const fxSettings = await getFxSettings();
+  const { data: rules } = await createServiceRoleClient().from("pricing_rules").select("fx_mode, usd_rate, eur_rate").eq("id", 1).maybeSingle();
+  const fixed = rules?.fx_mode !== "auto";
+  const fmt = (n: number | null | undefined) => (n == null ? "—" : `R$ ${Number(n).toFixed(4).replace(".", ",")}`);
+  const inUse = fixed && rules
+    ? { usd: Number(rules.usd_rate), eur: Number(rules.eur_rate) }
+    : { usd: rates.USD?.rate ?? null, eur: rates.EUR?.rate ?? null };
   const hasStaleRate =
     (rates.USD && isStale(rates.USD.fetchedAt)) ||
     (rates.EUR && isStale(rates.EUR.fetchedAt));
@@ -20,6 +27,16 @@ export default async function AdminCambioPage() {
         compradores usa sempre a última cotação salva. Cotações sem atualização há mais de {FX_STALE_DAYS} dias
         são sinalizadas com um alerta; falhas na atualização automática entram no Action Center.
       </p>
+
+      <div className="mb-6 p-4 border-2 border-foreground rounded-md max-w-2xl text-sm">
+        <strong>Câmbio em uso:</strong> USD {fmt(inUse.usd)} · EUR {fmt(inUse.eur)}
+        <span className="block text-xs text-muted mt-1">
+          {fixed
+            ? `Câmbio fixo (Admin › Precificação), atualizado automaticamente ${fxSettings.enabled ? (fxSettings.frequency === "weekly" ? "toda semana" : "todo dia") : "— atualização automática desligada"}. É o mesmo valor usado nos preços, pagamentos, taxa bancária e conversões.`
+            : "Modo automático: vale sempre a última cotação abaixo."}
+          {fxSettings.last_run ? ` Última atualização automática: ${new Date(fxSettings.last_run.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}${fxSettings.last_run.ok ? "" : " (falhou — mantido o último câmbio)"}.` : ""}
+        </span>
+      </div>
 
       <FxSettingsForm settings={fxSettings} />
 
