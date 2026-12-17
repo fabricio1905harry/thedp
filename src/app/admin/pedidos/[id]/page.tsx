@@ -177,6 +177,9 @@ export default async function AdminOrderDetailPage({
     : null;
 
   const customer = (customerRow ?? null) as { email: string; name: string | null; company_name: string | null } | null;
+  // item 59: the temporary stock hold the order's suppliers give (null until migration 0109 runs)
+  const { data: holdHoursData, error: holdHoursError } = await supabase.rpc("order_supplier_hold_hours", { p_order: order.id });
+  const supplierHoldHours = holdHoursError || holdHoursData === null || holdHoursData === undefined ? null : Number(holdHoursData);
 
   return (
     <div className="space-y-8 max-w-5xl">
@@ -222,7 +225,11 @@ export default async function AdminOrderDetailPage({
       )}
 
       <OrderManagementPanel
-        order={{ ...(order as unknown as OrderSummary), buyer_locale: (customerRow as { locale?: string | null } | null | undefined)?.locale ?? null }}
+        order={{
+          ...(order as unknown as OrderSummary),
+          buyer_locale: (customerRow as { locale?: string | null } | null | undefined)?.locale ?? null,
+          supplier_hold_hours: supplierHoldHours,
+        }}
         items={(items ?? []) as OrderItemRow[]}
         payments={(payments ?? []) as PaymentRow[]}
         methods={(methods ?? []) as MethodAvailability[]}

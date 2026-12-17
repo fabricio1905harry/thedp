@@ -125,6 +125,8 @@ export interface OrderSummary {
   reserve_pct_of_sale: number | null;
   stock_hold_type: string | null;
   stock_hold_until: string | null;
+  /** item 59: hours of temporary hold the order's suppliers give (0 = none; null = unknown) */
+  supplier_hold_hours?: number | null;
   shipping_cost: number;
   duties_estimate: number;
   freight_amount: number;
@@ -749,8 +751,17 @@ function ChargesPanel({ order, editable, pending, run, dutiesRule }: { order: Or
 }
 
 function ReleasePanel({ order, editable, pending, run }: { order: OrderSummary; editable: boolean; pending: boolean; run: Run }) {
-  const [hold, setHold] = useState<"24h" | "48h" | "custom" | "cannot_reserve">("48h");
-  const [customUntil, setCustomUntil] = useState("");
+  // item 59: preselect the hold the supplier(s) of this order give (Admin › Automação › fornecedor)
+  const supplierHours = order.supplier_hold_hours ?? null;
+  const [hold, setHold] = useState<"24h" | "48h" | "custom" | "cannot_reserve">(() =>
+    supplierHours === null || supplierHours === 48 ? "48h" : supplierHours === 0 ? "cannot_reserve" : supplierHours === 24 ? "24h" : "custom"
+  );
+  const [customUntil, setCustomUntil] = useState(() => {
+    if (supplierHours === null || [0, 24, 48].includes(supplierHours)) return "";
+    const d = new Date(Date.now() + supplierHours * 3600 * 1000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
 
   return (
     <section className="border border-border p-4">
@@ -759,6 +770,12 @@ function ReleasePanel({ order, editable, pending, run }: { order: OrderSummary; 
         <p className="text-xs mb-2">
           Atual: <strong>{STOCK_HOLD_LABELS[order.stock_hold_type]}</strong>
           {order.stock_hold_until && <> — Estoque reservado até {new Date(order.stock_hold_until).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</>}
+        </p>
+      )}
+      {editable && supplierHours !== null && (
+        <p className="text-xs mb-2">
+          Reserva do fornecedor (cadastro em Admin › Automação):{" "}
+          <strong>{supplierHours === 0 ? "não reserva" : `${supplierHours} horas`}</strong> — já selecionada abaixo.
         </p>
       )}
       {editable ? (

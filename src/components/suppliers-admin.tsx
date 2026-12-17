@@ -10,6 +10,7 @@ export interface SupplierRow {
   supplier_url?: string | null;
   status: "active" | "pending" | "not_built";
   included_in_contract: boolean;
+  stock_hold_hours?: number | null;
 }
 
 const STATUS_LABEL: Record<SupplierRow["status"], string> = {
@@ -25,7 +26,10 @@ const toInput = (r: SupplierRow | null): SupplierInput => ({
   url: r?.supplier_url ?? "",
   status: r?.status ?? "not_built",
   includedInContract: r?.included_in_contract ?? true,
+  holdHours: r?.stock_hold_hours ?? 48,
 });
+
+const holdLabel = (h: number | null | undefined) => (h === 0 ? "Sem reserva" : `${h ?? 48} h`);
 
 /** Admin → Automação: register suppliers (name + URL) and edit the existing ones. */
 export function SuppliersAdmin({ rows, urlAvailable }: { rows: SupplierRow[]; urlAvailable: boolean }) {
@@ -47,6 +51,7 @@ export function SuppliersAdmin({ rows, urlAvailable }: { rows: SupplierRow[]; ur
             <th className="py-2 pr-4">URL</th>
             <th className="py-2 pr-4">Status</th>
             <th className="py-2 pr-4">Incluído no contrato</th>
+            <th className="py-2 pr-4">Reserva temporária</th>
             <th className="py-2"></th>
           </tr>
         </thead>
@@ -54,7 +59,7 @@ export function SuppliersAdmin({ rows, urlAvailable }: { rows: SupplierRow[]; ur
           {rows.map((r) =>
             editing === r.id ? (
               <tr key={r.id} className="border-b border-border">
-                <td colSpan={5} className="py-3">
+                <td colSpan={6} className="py-3">
                   <SupplierForm initial={r} onDone={() => setEditing(null)} />
                 </td>
               </tr>
@@ -72,6 +77,7 @@ export function SuppliersAdmin({ rows, urlAvailable }: { rows: SupplierRow[]; ur
                 </td>
                 <td className="py-2 pr-4">{STATUS_LABEL[r.status] ?? r.status}</td>
                 <td className="py-2 pr-4">{r.included_in_contract ? "Sim" : "Não"}</td>
+                <td className="py-2 pr-4">{holdLabel(r.stock_hold_hours)}</td>
                 <td className="py-2 text-right">
                   <button type="button" onClick={() => setEditing(r.id)} className="text-xs underline">
                     Editar
@@ -115,7 +121,7 @@ function SupplierForm({ initial, onDone }: { initial: SupplierRow | null; onDone
 
   return (
     <div className="space-y-3">
-      <div className="grid md:grid-cols-[1fr_1.4fr_auto_auto] gap-3 items-end text-xs">
+      <div className="grid md:grid-cols-[1fr_1.4fr_auto_auto_auto] gap-3 items-end text-xs">
         <label className="space-y-1">
           <span className="text-muted">Nome do fornecedor</span>
           <input className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ex.: Vesti" />
@@ -131,6 +137,18 @@ function SupplierForm({ initial, onDone }: { initial: SupplierRow | null; onDone
               <option key={s} value={s}>{STATUS_LABEL[s]}</option>
             ))}
           </select>
+        </label>
+        <label className="space-y-1">
+          <span className="text-muted" title="Padrão 48. 0 = o fornecedor não reserva as peças.">Horas de reserva (0 = sem)</span>
+          <input
+            type="number"
+            min={0}
+            max={720}
+            step={1}
+            className={`${input} w-28`}
+            value={f.holdHours ?? 48}
+            onChange={(e) => setF({ ...f, holdHours: e.target.value === "" ? 48 : Number(e.target.value) })}
+          />
         </label>
         <label className="flex items-center gap-2 pb-2">
           <input type="checkbox" checked={f.includedInContract} onChange={(e) => setF({ ...f, includedInContract: e.target.checked })} />

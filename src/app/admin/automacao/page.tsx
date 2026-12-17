@@ -5,6 +5,12 @@ async function getConnectors() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return null;
   try {
     const supabase = await createClient();
+    const withHold = await supabase
+      .from("connectors")
+      .select("id, supplier_name, supplier_url, status, included_in_contract, stock_hold_hours")
+      .order("supplier_name");
+    if (!withHold.error) return { rows: (withHold.data ?? []) as SupplierRow[], urlAvailable: true };
+    // before migration 0109 there is no stock_hold_hours column
     const withUrl = await supabase
       .from("connectors")
       .select("id, supplier_name, supplier_url, status, included_in_contract")

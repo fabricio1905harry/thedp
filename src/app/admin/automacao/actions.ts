@@ -13,6 +13,8 @@ export interface SupplierInput {
   url: string;
   status: "active" | "pending" | "not_built";
   includedInContract: boolean;
+  /** item 59: temporary stock hold the supplier gives (hours; 0 = no hold) */
+  holdHours?: number;
 }
 
 const STATUSES = ["active", "pending", "not_built"] as const;
@@ -47,12 +49,22 @@ export async function saveSupplier(i: SupplierInput): Promise<Result> {
   const status = STATUSES.includes(i.status) ? i.status : "not_built";
 
   const supabase = await createClient();
-  const row = { supplier_name: name, supplier_url: url, status, included_in_contract: i.includedInContract, updated_at: new Date().toISOString() };
+  const holdHours = Math.max(0, Math.min(720, Math.round(Number(i.holdHours ?? 48))));
+  if (!Number.isFinite(holdHours)) return { error: "Horas de reserva inválidas (0 a 720)." };
+  const row = {
+    supplier_name: name,
+    supplier_url: url,
+    status,
+    included_in_contract: i.includedInContract,
+    stock_hold_hours: holdHours,
+    updated_at: new Date().toISOString(),
+  };
   const { error } = i.id
     ? await supabase.from("connectors").update(row).eq("id", i.id)
     : await supabase.from("connectors").insert(row);
   if (error) {
     if (error.message.includes("connectors_supplier_name_key") || error.code === "23505") return { error: "Já existe um fornecedor com esse nome." };
+    if (/stock_hold_hours/.test(error.message)) return { error: "Rode a migration 0109 no Supabase para salvar as horas de reserva." };
     if (/supplier_url|updated_at/.test(error.message)) return { error: "Rode a migration 0091 no Supabase para salvar a URL do fornecedor." };
     return { error: error.message };
   }
