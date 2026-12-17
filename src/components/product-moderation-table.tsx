@@ -15,8 +15,15 @@ interface Row {
   status: string;
   favorites?: number;
   price_brl: number | null;
+  price_usd?: number | null;
+  price_eur?: number | null;
   suppliers?: string[];
   imageUrl?: string | null;
+}
+
+function money(value: number | null | undefined, currency: "USD" | "EUR" | "BRL") {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
 }
 
 type PendingDelete = { kind: "bulk"; ids: string[] } | { kind: "one"; id: string; title: string };
@@ -163,7 +170,7 @@ export function ProductModerationTable({ products }: { products: Row[] }) {
             <th className="py-2 pr-4">Categoria</th>
             <th className="py-2 pr-4">Fornecedor(es)</th>
             <th className="py-2 pr-4">Status</th>
-            <th className="py-2 pr-4">Preço</th>
+            <th className="py-2 pr-4">Preço de venda</th>
             <th className="py-2 pr-4" title="Compradores que favoritaram">Favoritos</th>
             <th className="py-2"></th>
           </tr>
@@ -209,8 +216,11 @@ export function ProductModerationTable({ products }: { products: Row[] }) {
               <td className="py-2 pr-4">
                 <StatusBadge status={p.status} />
               </td>
-              <td className="py-2 pr-4">
-                {p.price_brl !== null ? `${p.price_brl} BRL` : "—"}
+              <td className="py-2 pr-4 whitespace-nowrap text-xs leading-5">
+                {/* item 46: sale price in USD and EUR, BRL as R$ 1.131,38 */}
+                <div>{money(p.price_usd, "USD")}</div>
+                <div>{money(p.price_eur, "EUR")}</div>
+                <div className="text-muted">{money(p.price_brl, "BRL")}</div>
               </td>
               <td className="py-2 pr-4 text-xs">{p.favorites ? `♥ ${p.favorites}` : "—"}</td>
               <td className="py-2 text-right whitespace-nowrap">

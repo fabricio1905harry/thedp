@@ -65,7 +65,7 @@ export function ProductPricingPanel({ product, margin: marginInfo }: { product: 
   const cell = (label: string, value: number | null, prefix: string) => (
     <div className="border border-border p-3">
       <p className="text-[10px] uppercase tracking-wider text-muted">{label}</p>
-      <p className="text-lg font-semibold">{value === null ? "—" : `${prefix} ${Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`}</p>
+      <p className="text-lg font-semibold">{value === null ? "—" : `${prefix} ${Number(value).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</p>
     </div>
   );
 
