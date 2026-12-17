@@ -102,6 +102,13 @@ export function ProductPurchasePanel({
   const totalQty = Object.values(selections).reduce((sum, q) => sum + q, 0);
   const totalPrice = picked ? picked.amount * totalQty : 0;
 
+  /** index of the first photo of this color (0 = cover when the color has no photo of its own) */
+  function colorImage(color: string | null | undefined): number {
+    const key = (color ?? "").trim().toLowerCase();
+    const i = key ? product.imageColors.findIndex((c) => (c ?? "").trim().toLowerCase() === key) : -1;
+    return i >= 0 ? i : 0;
+  }
+
   function handleAddToCart() {
     if (!picked || totalQty === 0) return;
     for (const [variantId, qty] of Object.entries(selections)) {
@@ -114,9 +121,11 @@ export function ProductPurchasePanel({
           title: product.title,
           color: variant.color,
           size: variant.size,
+          // item 14: "XS / US 2 (BR 36)" in the cart, and the photo of the chosen color
+          sizeLabel: sizeLabel.get(variant.size) ?? formatSize(variant.size, product.sizeInfo[variant.size], locale),
           pricing: product.pricing!,
-          imageUrl: product.images[0] ?? product.imageUrl ?? null,
-          imageCrop: product.imageCrops[0] ?? null,
+          imageUrl: product.images[colorImage(variant.color)] ?? product.images[0] ?? product.imageUrl ?? null,
+          imageCrop: product.imageCrops[colorImage(variant.color)] ?? product.imageCrops[0] ?? null,
         },
         qty
       );
@@ -150,9 +159,20 @@ export function ProductPurchasePanel({
                   {product.sizes.map((s) => (
                     <th
                       key={s}
-                      className="text-xs font-medium text-muted px-2 py-2 border-b border-l border-border whitespace-nowrap"
+                      className="text-xs font-medium text-muted px-1.5 py-2 border-b border-l border-border text-center leading-tight align-bottom"
                     >
-                      {sizeLabel.get(s)}
+                      {/* item 13: two short lines ("XL" / "US 10 (BR 44)") so every column fits — the XL column was cut */}
+                      {(() => {
+                        const label = sizeLabel.get(s) ?? s;
+                        const cut = label.indexOf(" / ");
+                        if (cut < 0) return <span className="whitespace-nowrap">{label}</span>;
+                        return (
+                          <>
+                            <span className="block font-semibold text-foreground whitespace-nowrap">{label.slice(0, cut)}</span>
+                            <span className="block text-[10px] whitespace-nowrap">{label.slice(cut + 3)}</span>
+                          </>
+                        );
+                      })()}
                     </th>
                   ))}
                 </tr>

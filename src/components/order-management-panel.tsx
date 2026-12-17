@@ -110,6 +110,9 @@ export interface DutiesRuleInfo {
 
 export interface OrderSummary {
   duties_mode?: string | null;
+  adjustment_required?: boolean | null;
+  prior_shortfall_amount?: number | null;
+  adjustment_accepted_at?: string | null;
   communication_locale?: string | null;
   buyer_locale?: string | null;
   id: string;
@@ -122,6 +125,8 @@ export interface OrderSummary {
   reserve_pct_of_sale: number | null;
   stock_hold_type: string | null;
   stock_hold_until: string | null;
+  /** item 59: hours of temporary hold the order's suppliers give (0 = none; null = unknown) */
+  supplier_hold_hours?: number | null;
   shipping_cost: number;
   duties_estimate: number;
   freight_amount: number;
@@ -329,6 +334,18 @@ function ItemsTable({
         )}
         {" "}· Total com frete e impostos: <strong>{money(order.total, order.currency)}</strong>
       </p>
+      {Number(order.prior_shortfall_amount ?? 0) > 0 && (
+        <p className="text-xs mt-2 text-amber-700">
+          Outras cobranças incluem {money(Number(order.prior_shortfall_amount), order.currency)} de diferença SHA/BEN de uma transferência anterior do cliente (somada automaticamente).
+        </p>
+      )}
+      {order.adjustment_required && (
+        <p className={`text-xs mt-2 font-medium ${order.adjustment_accepted_at ? "text-emerald-700" : "text-amber-700"}`}>
+          {order.adjustment_accepted_at
+            ? `Pedido ajustado aceito pelo comprador em ${new Date(order.adjustment_accepted_at).toLocaleString("pt-BR")}.`
+            : "Pedido ajustado: aguardando o aceite do comprador. O pagamento só abre depois do aceite (e-mail \"Pedido ajustado\" enviado)."}
+        </p>
+      )}
 
       {editable && <AddItemForm order={order} items={items} pending={pending} run={run} />}
     </div>
@@ -616,7 +633,7 @@ const CHARGE_FIELDS: { key: keyof OrderChargesInput; column: keyof OrderSummary;
   { key: "otherDhlAmount", column: "other_dhl_amount", label: "Outras cobranças DHL" },
   { key: "insuranceAmount", column: "insurance_amount", label: "Seguro" },
   { key: "exportDeclarationAmount", column: "export_declaration_amount", label: "Declaração de exportação" },
-  { key: "dutiesTaxesAmount", column: "duties_taxes_amount", label: "Impostos de importação (DDP)" },
+  { key: "dutiesTaxesAmount", column: "duties_taxes_amount", label: "Impostos de importação (só se pré-pago, DDP)" },
   { key: "otherChargesAmount", column: "other_charges_amount", label: "Outras cobranças operacionais" },
 ];
 
@@ -626,7 +643,7 @@ const CHARGE_FIELDS: { key: keyof OrderChargesInput; column: keyof OrderSummary;
  */
 function ChargesPanel({ order, editable, pending, run, dutiesRule }: { order: OrderSummary; editable: boolean; pending: boolean; run: Run; dutiesRule: DutiesRuleInfo | null }) {
   const suggestedDuties = dutiesDefaultAmount(dutiesRule ? { default_pct: dutiesRule.pct } : null, Number(order.subtotal));
-  const [dutiesMode, setDutiesMode] = useState<DutiesMode>((order.duties_mode as DutiesMode | null) ?? dutiesRule?.mode ?? "prepaid");
+  const [dutiesMode, setDutiesMode] = useState<DutiesMode>((order.duties_mode as DutiesMode | null) ?? dutiesRule?.mode ?? "upon_import");
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       CHARGE_FIELDS.map((f) => [
@@ -642,7 +659,11 @@ function ChargesPanel({ order, editable, pending, run, dutiesRule }: { order: Or
   const [deliveryDays, setDeliveryDays] = useState(order.delivery_days ? String(order.delivery_days) : "");
   const [note, setNote] = useState(order.charges_note ?? "");
   const pkg = order.quote_snapshot?.packaging;
-  const charges = CHARGE_FIELDS.reduce((sum, f) => sum + Number(values[f.key] || 0), 0);
+  // DAP: duties are paid by the buyer on delivery, so they never add to what the TDP charges
+  const charges = CHARGE_FIELDS.reduce(
+    (sum, f) => sum + (f.key === "dutiesTaxesAmount" && dutiesMode !== "prepaid" ? 0 : Number(values[f.key] || 0)),
+    0
+  );
 
   return (
     <section id="charges" className="border border-border p-4">
@@ -730,8 +751,17 @@ function ChargesPanel({ order, editable, pending, run, dutiesRule }: { order: Or
 }
 
 function ReleasePanel({ order, editable, pending, run }: { order: OrderSummary; editable: boolean; pending: boolean; run: Run }) {
-  const [hold, setHold] = useState<"24h" | "48h" | "custom" | "cannot_reserve">("48h");
-  const [customUntil, setCustomUntil] = useState("");
+  // item 59: preselect the hold the supplier(s) of this order give (Admin › Automação › fornecedor)
+  const supplierHours = order.supplier_hold_hours ?? null;
+  const [hold, setHold] = useState<"24h" | "48h" | "custom" | "cannot_reserve">(() =>
+    supplierHours === null || supplierHours === 48 ? "48h" : supplierHours === 0 ? "cannot_reserve" : supplierHours === 24 ? "24h" : "custom"
+  );
+  const [customUntil, setCustomUntil] = useState(() => {
+    if (supplierHours === null || [0, 24, 48].includes(supplierHours)) return "";
+    const d = new Date(Date.now() + supplierHours * 3600 * 1000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
 
   return (
     <section className="border border-border p-4">
@@ -740,6 +770,12 @@ function ReleasePanel({ order, editable, pending, run }: { order: OrderSummary; 
         <p className="text-xs mb-2">
           Atual: <strong>{STOCK_HOLD_LABELS[order.stock_hold_type]}</strong>
           {order.stock_hold_until && <> — Estoque reservado até {new Date(order.stock_hold_until).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</>}
+        </p>
+      )}
+      {editable && supplierHours !== null && (
+        <p className="text-xs mb-2">
+          Reserva do fornecedor (cadastro em Admin › Automação):{" "}
+          <strong>{supplierHours === 0 ? "não reserva" : `${supplierHours} horas`}</strong> — já selecionada abaixo.
         </p>
       )}
       {editable ? (

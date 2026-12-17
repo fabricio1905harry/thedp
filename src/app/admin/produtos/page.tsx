@@ -41,7 +41,7 @@ async function getProducts({
       .from("products")
       .select(
         `
-        id, title, tdp_ref, category, status, price_brl, connector_id,
+        id, title, tdp_ref, category, status, price_brl, price_usd, price_eur, connector_id,
         connectors!products_connector_id_fkey ( supplier_name ),
         product_connectors ( connector_id, connectors ( supplier_name ) ),
         product_images ( storage_path, position )
@@ -98,6 +98,8 @@ async function getProducts({
         category: p.category,
         status: p.status,
         price_brl: p.price_brl,
+        price_usd: (p as { price_usd?: number | null }).price_usd ?? null,
+        price_eur: (p as { price_eur?: number | null }).price_eur ?? null,
         suppliers: supplierNames,
         favorites: favCount.get(p.id as string) ?? 0,
         imageUrl: sortedImages[0]?.storage_path ?? null,

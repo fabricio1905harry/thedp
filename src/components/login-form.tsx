@@ -38,6 +38,16 @@ export function LoginForm({ resetDone = false }: { resetDone?: boolean }) {
       <button type="submit" disabled={pending} className="btn-primary w-full py-3 text-sm uppercase tracking-wide">
         {pending ? ta("signingIn") : t("login")}
       </button>
+
+      <div className="border-t border-border pt-5 mt-2">
+        <p className="text-xs text-muted mb-3">{ta("noAccount")}</p>
+        <Link
+          href="/cadastro"
+          className="block w-full text-center border border-foreground py-3 text-sm uppercase tracking-wide hover:bg-foreground hover:text-background transition-colors"
+        >
+          {t("cadastro")}
+        </Link>
+      </div>
     </form>
   );
 }

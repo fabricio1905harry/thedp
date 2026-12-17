@@ -30,7 +30,40 @@ Se algum já foi rodado antes, pode pular. Ao terminar, avise para o merge.
 | 23 | 2026-11-04_apply_0089.sql | reteste 03/11: MULTI em ES, categorias "Dresses"/em branco unificadas em "Vestidos" (NCM, embalagens) com o padrão de 1,60 kg e 36×34×11 |
 | 24 | **2026-11-10_apply_0088_0089_0090.sql** | **substitui os itens 22 e 23** (0088 + 0089 + 0090 juntas, na ordem): Categorias com subcategorias e herança de NCM/HS/peso/medidas, tamanhos do PDF, importação Vesti, Become a Brand |
 | 25 | 2026-11-13_apply_0091.sql | URL do fornecedor (Admin › Automação › Cadastrar fornecedor) |
+| 26 | 2026-11-14_apply_0092.sql | colunas url/imagens opcionais nos produtos (importação n8n) — se ainda não rodou |
+| 27 | 2026-11-26_apply_0093.sql | Action Center: pendências de produtos excluídos se resolvem sozinhas — se ainda não rodou |
+| 28 | 2026-12-17_apply_0094.sql | item 3: produto sem tamanho com estoque não pode ser publicado |
+| 29 | 2026-12-17_apply_0095.sql | itens 4/51/52: DAP (imposto pago na chegada) como padrão |
+| 30 | 2026-12-17_apply_0096.sql | itens 5/54/58: regras da reserva (sinal, lembretes, vencida) |
+| 31 | 2026-12-17_apply_0097.sql | item 11: aceite dos termos no cadastro + e-mail "cadastro recebido" (item 6) |
+| 32 | 2026-12-17_apply_0098.sql | item 21: cartão (Stripe) desligado até a conta da TDP |
+| 33 | 2026-12-17_apply_0099.sql | item 6: e-mails com nome da loja, subtotal, frete e imposto |
+| 34 | 2026-12-17_apply_0100.sql | item 48c: pedido ajustado precisa do aceite do cliente |
+| 35 | 2026-12-17_apply_0101.sql | item 48d/e: tamanhos 40/42 e caixas DHL 7 e 8 |
+| 36 | 2026-12-17_apply_0102.sql | item 48b: diferença SHA/BEN vai para o próximo pedido |
+| 37 | 2026-12-17_apply_0103.sql | item 43: total do pedido = soma das linhas |
+| 38 | 2026-12-17_apply_0104.sql | item 17: fila de NCM se atualiza sozinha |
+| 39 | 2026-12-17_apply_0105.sql | item 26: guia de tamanhos com polegadas e letra BR |
+| 40 | 2026-12-17_apply_0106.sql | item 29: um câmbio só (fixo, atualizado toda semana) |
+| 41 | 2026-12-17_apply_0107.sql | item 45: "Compre o look" na Home em português |
+| 42 | 2026-12-17_apply_0108.sql | item 57: meta de margem (global e por categoria) com alerta |
+| 43 | 2026-12-17_apply_0109.sql | item 59: horas de reserva temporária por fornecedor |
+| 44 | 2026-12-17_apply_0110.sql | item 2: registro das sincronizações do fornecedor |
+
+### Scripts de dados (rodar depois das migrações, um de cada vez)
+
+Cada um mostra primeiro o que vai mudar (prévia) e só depois altera. Leia o cabeçalho do arquivo antes.
+
+| # | Arquivo | O que faz |
+|---|---|---|
+| D1 | 2026-12-17_dados_item3_ruffled_categoria_teste.sql | item 3: Ruffled e categoria de teste |
+| D2 | 2026-12-17_dados_item42_marca_unica.sql | item 42: junta as marcas "The Dressing Project" duplicadas |
+| D3 | 2026-12-17_dados_item8_limpeza_base_teste.sql | itens 8/43: apaga pedidos e contas de teste (confira as listas no topo do arquivo antes) |
 
 Os itens 1 a 3 e 14 e 15 só precisam rodar se ainda não foram rodados.
 
 **Atenção (10/11):** no banco, 0088 e 0089 não estavam aplicadas — a 0089 depende da 0088 e, rodada sozinha, falhava e era desfeita inteira. Rode o item 24 (que já contém as duas) em vez dos itens 22 e 23.
+
+**Depois da 0110 (item 2):** para o botão "Sincronizar agora" funcionar, cadastre no projeto Admin da Vercel a variável
+`N8N_SYNC_WEBHOOK_URL` (URL do Webhook do fluxo de importação no n8n; opcional `N8N_SYNC_WEBHOOK_SECRET`, enviado no
+cabeçalho `x-api-key`). O fluxo pode mandar `"sync_finished": true` no último produto para fechar a sincronização na hora.

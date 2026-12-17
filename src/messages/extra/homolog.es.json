@@ -10,7 +10,7 @@
     "errors": {
       "auth": "Inicia sesión nuevamente.",
       "empty": "Tu carrito está vacío.",
-      "address": "Completa el nombre del destinatario, la dirección y la ciudad.",
+      "address": "Completa el nombre del destinatario, calle y número, ciudad, estado/provincia, código postal y teléfono.",
       "country": "Elige el país de entrega.",
       "generic": "No pudimos completar tu pedido. Inténtalo de nuevo."
     },
@@ -51,6 +51,11 @@
     }
   },
   "orderActions": {
+    "priorShortfall": "Incluye {amount}: la diferencia no recibida en tu transferencia anterior (gastos SHA/BEN).",
+    "acceptAdjusted": "Aceptar pedido ajustado",
+    "adjustedAccepted": "Gracias. El pedido ajustado fue aceptado y el pago está abierto abajo.",
+    "adjustedTitle": "Tu pedido fue ajustado",
+    "adjustedText": "Después de verificar la disponibilidad con el proveedor, algunos artículos cambiaron (ver la comparación abajo). No se cobra nada hasta que aceptes el pedido ajustado. Tu pedido original queda guardado.",
     "cancelCta": "Cancelar solicitud de pedido",
     "cancelConfirmTitle": "¿Cancelar esta solicitud de pedido?",
     "cancelConfirmText": "Aún no se ha pagado nada. Una vez cancelada, la solicitud no se puede reabrir — puedes enviar una nueva.",
@@ -90,7 +95,7 @@
     "depositNoticeTitle": "El depósito no es reembolsable",
     "depositNoticeText": "El depósito de reserva no es reembolsable. Garantiza tu mercadería hasta la fecha de envío acordada y se descuenta del total cuando pagas el saldo.",
     "termsPrefix": "Las condiciones completas se describen en nuestros",
-    "termsLink": "Términos de uso"
+    "termsLink": "Términos de la reserva"
   },
   "nav": {
     "myAccount": "Mi cuenta",
@@ -108,6 +113,7 @@
     "email": "Correo electrónico",
     "password": "Contraseña",
     "forgot": "Olvidé mi contraseña",
+    "noAccount": "¿Aún no tienes una cuenta mayorista?",
     "signingIn": "Entrando…",
     "invalidCredentials": "Correo o contraseña incorrectos.",
     "emailNotConfirmed": "Primero confirma tu correo — revisa tu bandeja de entrada.",

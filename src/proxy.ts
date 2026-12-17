@@ -10,6 +10,14 @@ import {
 
 const intlMiddleware = createIntlMiddleware(routing);
 
+/**
+ * Item 20: the test address (*.vercel.app) never goes to Google. SITE_NOINDEX=1
+ * keeps the official domain out of search engines too, until the launch.
+ */
+function noIndex(hostname: string) {
+  return hostname.endsWith(".vercel.app") || process.env.SITE_NOINDEX === "1";
+}
+
 export function proxy(request: NextRequest) {
   const target = getAppTarget();
   const { pathname } = request.nextUrl;
@@ -49,12 +57,14 @@ export function proxy(request: NextRequest) {
     url.pathname = `/${siteMode === "nacional" ? "pt" : "en"}${pathname === "/" ? "" : pathname}`;
     const redirect = NextResponse.redirect(url);
     redirect.cookies.set(SITE_MODE_COOKIE, siteMode, { path: "/" });
+    if (noIndex(request.nextUrl.hostname)) redirect.headers.set("X-Robots-Tag", "noindex, nofollow");
     return redirect;
   }
 
   const response = intlMiddleware(request) ?? NextResponse.next();
   response.headers.set(SITE_MODE_HEADER, siteMode);
   response.cookies.set(SITE_MODE_COOKIE, siteMode, { path: "/" });
+  if (noIndex(request.nextUrl.hostname)) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }
 

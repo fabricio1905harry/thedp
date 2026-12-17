@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { getCategoryLabeler } from "@/lib/product-language";
 import { headers } from "next/headers";
 import { Link } from "@/i18n/navigation";
 import { getProductDetail } from "@/lib/catalog";
@@ -44,6 +45,7 @@ export default async function ProductPage({
   const product = await getProductDetail(slug, approved, locale, sizeChart);
   if (!product) notFound();
   const brand = await getProductBrand(product.id);
+  const categoryLabel = await getCategoryLabeler(locale);
   const notifyRequested = customer && approved ? await getNotifyVariantIds(customer.id, product.id) : [];
 
   const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "";
@@ -65,9 +67,12 @@ export default async function ProductPage({
       <WhatsAppContextSetter
         context={{ kind: "product", product: { name: product.title, code: product.reference ?? product.slug, url: productUrl } }}
       />
-      <ProductGallery images={product.images} crops={product.imageCrops} imageColors={product.imageColors} slug={product.slug} title={product.title} />
+      <div className="min-w-0">
+        <ProductGallery images={product.images} crops={product.imageCrops} imageColors={product.imageColors} slug={product.slug} title={product.title} />
+      </div>
 
-      <div>
+      {/* item 13: min-w-0 keeps the size grid inside the screen on mobile (it scrolls inside its own box) */}
+      <div className="min-w-0">
         <p className="text-[11px] uppercase tracking-[0.25em] text-muted">
           {brand && (
             <>
@@ -75,7 +80,7 @@ export default async function ProductPage({
               {product.category ? " · " : ""}
             </>
           )}
-          {product.category}
+          {categoryLabel(product.category)}
         </p>
         <div className="mt-2 flex items-start justify-between gap-4">
           <h1 className="font-serif text-3xl sm:text-4xl">{product.title}</h1>
@@ -147,14 +152,9 @@ export default async function ProductPage({
 
         <div className="mt-10">
           <Accordion title={t("accDetails")} open>
-            {/* P46: the TDP reference is part of the description (no longer under the title) */}
-            {(product.description || product.reference) && (
-              <p>
-                {product.description}
-                {product.description && product.reference ? " " : ""}
-                {product.reference && <span className="whitespace-nowrap">Ref. {product.reference}</span>}
-              </p>
-            )}
+            {/* P46 / item 45: description, then the TDP code on its own line */}
+            {product.description && <p className="whitespace-pre-line">{product.description}</p>}
+            {product.reference && <p className="whitespace-nowrap">Ref. {product.reference}</p>}
             {product.composition && (
               <p>
                 <span className="text-foreground">{t("composition")}:</span> {product.composition}

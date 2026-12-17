@@ -10,7 +10,7 @@
     "errors": {
       "auth": "Please sign in again.",
       "empty": "Your cart is empty.",
-      "address": "Please complete the recipient name, address and city.",
+      "address": "Please complete the recipient name, street and number, city, state, postal code and phone.",
       "country": "Please choose the delivery country.",
       "generic": "We could not complete your order. Please try again."
     },
@@ -51,6 +51,11 @@
     }
   },
   "orderActions": {
+    "priorShortfall": "Includes {amount}: the difference not received on your previous transfer (SHA/BEN fees).",
+    "acceptAdjusted": "Accept adjusted order",
+    "adjustedAccepted": "Thank you. The adjusted order is accepted and payment is open below.",
+    "adjustedTitle": "Your order was adjusted",
+    "adjustedText": "After checking availability with the supplier, some items changed (see the comparison below). Nothing is charged until you accept the adjusted order. Your original request stays saved.",
     "cancelCta": "Cancel order request",
     "cancelConfirmTitle": "Cancel this order request?",
     "cancelConfirmText": "Nothing has been paid yet. Once canceled, the request cannot be reopened — you can place a new one.",
@@ -90,7 +95,7 @@
     "depositNoticeTitle": "The deposit is non-refundable",
     "depositNoticeText": "The reserve deposit is non-refundable. It secures your merchandise for the agreed shipping date and is deducted from the total when you pay the balance.",
     "termsPrefix": "Full conditions are described in our",
-    "termsLink": "Terms of use"
+    "termsLink": "Reservation Terms"
   },
   "nav": {
     "myAccount": "My account",
@@ -108,6 +113,7 @@
     "email": "E-mail",
     "password": "Password",
     "forgot": "Forgot my password",
+    "noAccount": "Don't have a wholesale account yet?",
     "signingIn": "Signing in…",
     "invalidCredentials": "Incorrect e-mail or password.",
     "emailNotConfirmed": "Please confirm your e-mail first — check your inbox.",

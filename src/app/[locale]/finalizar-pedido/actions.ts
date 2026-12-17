@@ -22,7 +22,6 @@ export interface PlaceOrderInput {
     qty: number;
     price: number;
   }>;
-  isDdp?: boolean;
   /** buyer's UI language (for the confirmation e-mail) */
   locale?: string;
   /** store the typed address in My Account → Addresses */
@@ -72,7 +71,10 @@ export async function placeOrderServerAction(
     // The delivery address must be real: no placeholder fallbacks.
     const typed = input.customAddress;
     const countryCode = String(typed?.countryCode ?? "").toUpperCase();
-    if (!typed || !typed.name?.trim() || !typed.address?.trim() || !typed.city?.trim()) {
+    if (
+      !typed || !typed.name?.trim() || !typed.address?.trim() || !typed.city?.trim() ||
+      !typed.state?.trim() || !typed.postalCode?.trim() || !typed.phone?.trim()
+    ) {
       return { success: false, errorCode: "address", error: "Please complete the delivery address." };
     }
     if (!COUNTRY_CODES.includes(countryCode)) {
@@ -111,12 +113,16 @@ export async function placeOrderServerAction(
       ...typed,
       name: typed.name.trim().slice(0, 200),
       address: typed.address.trim().slice(0, 300),
+      // item 14: separate complement (line2, as DHL and the invoice read it) and phone
+      complement: (typed.complement ?? "").trim().slice(0, 200),
+      phone: (typed.phone ?? "").trim().slice(0, 40),
       city: typed.city.trim().slice(0, 120),
       state: (typed.state ?? "").trim().slice(0, 120),
       postalCode: (typed.postalCode ?? "").trim().slice(0, 40),
       countryCode,
       email: customer.email,
     };
+    const shippingAddress = { ...address, line2: address.complement || undefined };
 
     const orderNum = `TD-${Math.floor(100000 + Math.random() * 900000)}`;
 
@@ -129,14 +135,15 @@ export async function placeOrderServerAction(
         // Order Request: the TDP confirms stock with the supplier, adjusts
         // the composition and releases the Confirmed Order for payment.
         status: "order_request",
-        // P33: the e-mails about this order go out in the language the buyer was browsing in (PDF p. 9 and 28);
-        // the TDP can still change it on the order in the Admin.
-        communication_locale: ["en", "es", "pt"].includes(input.locale ?? "") ? input.locale : null,
+        // item 55 (14/12): the order and its e-mails follow the language of the buyer's ACCOUNT
+        // (customers.locale); the TDP can still change it on the order in the Admin.
+        communication_locale: null,
         currency: input.currency || "BRL",
         subtotal,
         total: subtotal,
-        incoterm: input.isDdp ? "DDP" : "DDU",
-        shipping_address: address,
+        // DAP by default: duties paid by the buyer on delivery (DDP only when the TDP charges them)
+        incoterm: "DAP",
+        shipping_address: shippingAddress,
         // suggested packaging only, to help the TDP quote DHL
         quote_snapshot: {
           packaging,
@@ -187,8 +194,9 @@ export async function placeOrderServerAction(
           state: address.state || null,
           city: address.city,
           line1: address.address,
+          line2: address.complement || null,
           postal_code: address.postalCode || "",
-          phone: null,
+          phone: address.phone || null,
         });
       }
     }

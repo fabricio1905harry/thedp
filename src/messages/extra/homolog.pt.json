@@ -10,7 +10,7 @@
     "errors": {
       "auth": "Entre novamente na sua conta.",
       "empty": "Seu carrinho está vazio.",
-      "address": "Preencha o nome do destinatário, o endereço e a cidade.",
+      "address": "Preencha o nome do destinatário, rua e número, cidade, estado, CEP e telefone.",
       "country": "Escolha o país de entrega.",
       "generic": "Não foi possível concluir o pedido. Tente novamente."
     },
@@ -51,6 +51,11 @@
     }
   },
   "orderActions": {
+    "priorShortfall": "Inclui {amount}: a diferença não recebida na sua transferência anterior (tarifas SHA/BEN).",
+    "acceptAdjusted": "Aceitar pedido ajustado",
+    "adjustedAccepted": "Obrigado. O pedido ajustado foi aceito e o pagamento está aberto abaixo.",
+    "adjustedTitle": "Seu pedido foi ajustado",
+    "adjustedText": "Depois de conferir a disponibilidade com o fornecedor, alguns itens mudaram (veja a comparação abaixo). Nada é cobrado antes do seu aceite do pedido ajustado. O pedido original continua guardado.",
     "cancelCta": "Cancelar pedido",
     "cancelConfirmTitle": "Cancelar este pedido?",
     "cancelConfirmText": "Nada foi pago ainda. Depois de cancelado, o pedido não pode ser reaberto — você pode fazer um novo.",
@@ -90,7 +95,7 @@
     "depositNoticeTitle": "O depósito não é reembolsável",
     "depositNoticeText": "O depósito de reserva não é reembolsável. Ele garante sua mercadoria até a data de envio combinada e é abatido do total quando você paga o saldo.",
     "termsPrefix": "As condições completas estão descritas nos nossos",
-    "termsLink": "Termos de uso"
+    "termsLink": "Termos da reserva"
   },
   "nav": {
     "myAccount": "Minha conta",
@@ -108,6 +113,7 @@
     "email": "E-mail",
     "password": "Senha",
     "forgot": "Esqueci minha senha",
+    "noAccount": "Ainda não tem conta de atacado?",
     "signingIn": "Entrando…",
     "invalidCredentials": "E-mail ou senha incorretos.",
     "emailNotConfirmed": "Confirme seu e-mail primeiro — veja sua caixa de entrada.",

@@ -37,6 +37,7 @@ const ACTION_TYPE_LABELS_PT: Record<string, string> = {
   abandoned_carts: "Carrinhos abandonados",
   reserve_balance_due: "Reserve: saldo a vencer",
   reserve_overdue: "Reserve: atrasado / expirado",
+  reserve_cancel_release: "Reserve: cancelar e liberar a mercadoria",
   colors_to_review: "Cores para revisar",
   collection_low_stock: "Alerta de estoque da coleção",
   restock_demand: "Demanda de reposição (Avise-me)",

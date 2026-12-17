@@ -289,7 +289,7 @@ export function ProductEditForm({
           <Link href="/admin/precificacao" className="underline">
             Precificação
           </Link>{" "}
-          (veja “Preço calculado” abaixo). Atual: {product.price_brl ?? "—"} BRL / {product.price_usd ?? "—"} USD / {product.price_eur ?? "—"} EUR.
+          (veja “Preço calculado” abaixo). Atual: {fmtMoney(product.price_usd, "USD")} / {fmtMoney(product.price_eur, "EUR")} / {fmtMoney(product.price_brl, "BRL")}.
         </p>
 
         <Field label="Tamanhos (separados por vírgula, como recebidos do fornecedor)">
@@ -408,6 +408,12 @@ export function ProductEditForm({
       )}
     </div>
   );
+}
+
+/** item 46: US$ 1.131,38 · € 1.131,38 · R$ 1.131,38 */
+function fmtMoney(value: number | null | undefined, currency: "USD" | "EUR" | "BRL") {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

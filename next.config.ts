@@ -4,6 +4,13 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
+  // item 45: the order-completion page no longer has "checkout" in its address
+  async redirects() {
+    return [
+      { source: "/:locale(en|es|pt)/checkout", destination: "/:locale/finalizar-pedido", permanent: true },
+      { source: "/checkout", destination: "/finalizar-pedido", permanent: true },
+    ];
+  },
   experimental: {
     // TDP product-photo uploads (Admin → product → Add TDP image) go through
     // a Server Action; the 1MB default is too small for 1200×1800+ files.

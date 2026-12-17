@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { COUNTRY_CODES } from "@/lib/countries";
+import { flushEmailSoon } from "@/lib/email";
 
 export interface SignUpState {
   status: "idle" | "success" | "error";
@@ -34,6 +35,9 @@ export async function signUpCustomer(_prev: SignUpState, formData: FormData): Pr
   }
   if (formData.get("applicantConfirmed") !== "on") {
     return { status: "error", message: "Please confirm that you are applying as a business/retailer." };
+  }
+  if (formData.get("termsAccepted") !== "on") {
+    return { status: "error", message: "Please accept the Terms of use, the Wholesale terms and the Privacy policy." };
   }
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
     return { status: "error", message: "Sign-up is not available yet." };
@@ -68,11 +72,15 @@ export async function signUpCustomer(_prev: SignUpState, formData: FormData): Pr
           application_message: text(formData, "applicationMessage", 2000) || null,
           referral_code: text(formData, "referralCode", 120) || null,
           applicant_confirmed: "true",
+          // item 11: the DB trigger stores the acceptance date (customers.terms_accepted_at)
+          terms_accepted: "true",
         },
       },
     });
 
     if (error) return { status: "error", message: error.message };
+    // item 6: "application received" (queued by the database on signup) goes out now
+    flushEmailSoon();
     return { status: "success" };
   } catch {
     return { status: "error", message: "Unexpected error while creating the account. Please try again." };

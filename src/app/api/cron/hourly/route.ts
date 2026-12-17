@@ -5,6 +5,7 @@ import { flushEmailOutbox } from "@/lib/email";
 import { processAbandonedCarts } from "@/lib/abandoned-carts";
 import { processMessagingQueue } from "@/lib/notifications";
 import { sendPlacementReminders } from "@/lib/placement-reminders";
+import { mirrorApprovedImages } from "@/lib/image-mirror";
 
 /**
  * Hourly job: closes expired Temporary Stock Hold windows (status PAYMENT
@@ -37,6 +38,8 @@ export async function GET(request: Request) {
   await attempt("placementActions", async () => (await supabase.rpc("refresh_placement_actions")).data);
   await attempt("placementReminders", () => sendPlacementReminders(supabase));
   await attempt("collectionAlerts", async () => (await supabase.rpc("refresh_all_collection_alerts")).data);
+  await attempt("imageMirror", () => mirrorApprovedImages({ limit: 15 }));
+  await attempt("syncRunsClosed", async () => (await supabase.rpc("close_stale_sync_runs")).data);
   await attempt("sizeMapping", async () => (await supabase.rpc("refresh_size_mapping_action")).data);
   await attempt("abandonedCarts", () => processAbandonedCarts());
   const email = await flushEmailOutbox(50);

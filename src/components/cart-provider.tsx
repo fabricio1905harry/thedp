@@ -16,6 +16,8 @@ export interface CartItem {
   title: string;
   color: string;
   size: string;
+  /** buyer label of the size, e.g. "XS / US 2 (BR 36)" (item 14); absent in older carts */
+  sizeLabel?: string;
   pricing: ProductPricing;
   qty: number;
   /** thumbnail shown in the cart (cover photo + its crop); absent in carts saved before this field existed */

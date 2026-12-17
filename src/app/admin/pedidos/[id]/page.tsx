@@ -27,7 +27,7 @@ export default async function AdminOrderDetailPage({
   const supabase = await createClient();
 
   const ORDER_COLUMNS =
-    "id, order_number, status, channel, currency, subtotal, shipping_cost, duties_estimate, total, incoterm, created_at, payment_mode, reserve_amount, reserve_pct_of_sale, stock_hold_type, stock_hold_until, freight_amount, insurance_amount, fuel_surcharge_amount, demand_surcharge_amount, export_declaration_amount, other_dhl_amount, duties_taxes_amount, other_charges_amount, delivery_days, charges_note, charges_informed_at, quote_snapshot, original_subtotal, customer_id, canceled_at, cancel_reason, canceled_by_buyer, duties_mode, shipping_address, communication_locale";
+    "id, order_number, status, channel, currency, subtotal, shipping_cost, duties_estimate, total, incoterm, created_at, payment_mode, reserve_amount, reserve_pct_of_sale, stock_hold_type, stock_hold_until, freight_amount, insurance_amount, fuel_surcharge_amount, demand_surcharge_amount, export_declaration_amount, other_dhl_amount, duties_taxes_amount, other_charges_amount, delivery_days, charges_note, charges_informed_at, quote_snapshot, original_subtotal, customer_id, canceled_at, cancel_reason, canceled_by_buyer, duties_mode, shipping_address, communication_locale, adjustment_required, adjustment_accepted_at, prior_shortfall_amount";
 
   // Everything is requested at once (one round trip instead of several in a row).
   const [orderRes, itemsRes, paymentsRes, methodsRes, rulesRes, feeRes, eventsRes] = await Promise.all([
@@ -177,6 +177,9 @@ export default async function AdminOrderDetailPage({
     : null;
 
   const customer = (customerRow ?? null) as { email: string; name: string | null; company_name: string | null } | null;
+  // item 59: the temporary stock hold the order's suppliers give (null until migration 0109 runs)
+  const { data: holdHoursData, error: holdHoursError } = await supabase.rpc("order_supplier_hold_hours", { p_order: order.id });
+  const supplierHoldHours = holdHoursError || holdHoursData === null || holdHoursData === undefined ? null : Number(holdHoursData);
 
   return (
     <div className="space-y-8 max-w-5xl">
@@ -222,7 +225,11 @@ export default async function AdminOrderDetailPage({
       )}
 
       <OrderManagementPanel
-        order={{ ...(order as unknown as OrderSummary), buyer_locale: (customerRow as { locale?: string | null } | null | undefined)?.locale ?? null }}
+        order={{
+          ...(order as unknown as OrderSummary),
+          buyer_locale: (customerRow as { locale?: string | null } | null | undefined)?.locale ?? null,
+          supplier_hold_hours: supplierHoldHours,
+        }}
         items={(items ?? []) as OrderItemRow[]}
         payments={(payments ?? []) as PaymentRow[]}
         methods={(methods ?? []) as MethodAvailability[]}

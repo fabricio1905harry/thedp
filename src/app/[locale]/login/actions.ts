@@ -2,7 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
+import { emailConfigured, sendEmailNow } from "@/lib/email";
+import { EMAIL_DRAFTS } from "@/lib/notification-events";
+import { renderTemplateRow } from "@/lib/notification-templates";
 
 /** Codes are translated by the client (auth.* messages), so the error follows the selected language. */
 export type AuthErrorCode = "invalidCredentials" | "emailNotConfirmed" | "tooMany" | "generic" | "unavailable" | "passwordsDontMatch" | "passwordTooShort" | "linkExpired" | "resetError";
@@ -63,9 +66,27 @@ export async function requestPasswordReset(_prev: ResetRequestState, formData: F
   if (!email || !email.includes("@")) return { status: "sent" };
 
   try {
-    const supabase = await createClient();
     const origin = await siteOrigin();
     const next = encodeURIComponent(`/${locale}/redefinir-senha`);
+    // item 6: our own e-mail (TDP layout, button, sent right away) with a one-time link that expires.
+    // Falls back to Supabase's e-mail when the e-mail provider is not configured.
+    if (emailConfigured() && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const admin = createServiceRoleClient();
+      const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
+      const hashed = data?.properties?.hashed_token;
+      if (error || !hashed) {
+        // unknown e-mail (or a failure): answer "sent" anyway, never revealing whether an account exists
+        if (error && !/not.*found|no user/i.test(error.message)) console.error("[auth] generateLink failed:", error.message);
+        return { status: "sent" };
+      }
+      const link = `${origin}/api/auth/callback?token_hash=${encodeURIComponent(hashed)}&type=recovery&next=${next}`;
+      const l = (locale === "es" || locale === "pt" ? locale : "en") as "en" | "es" | "pt";
+      const r = renderTemplateRow(EMAIL_DRAFTS.password_reset[l], { reset_link: link }, l);
+      const sent = await sendEmailNow({ to: email, subject: r.subject, lines: r.lines, locale: l });
+      if (!sent.error) return { status: "sent" };
+      console.error("[auth] reset e-mail failed, falling back to Supabase:", sent.error);
+    }
+    const supabase = await createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/api/auth/callback?next=${next}` });
     if (error) {
       console.error("[auth] resetPasswordForEmail failed:", error.message);

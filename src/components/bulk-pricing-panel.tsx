@@ -79,7 +79,7 @@ export function BulkPricingPanel({
     });
   }
 
-  const fmt = (n: number | null, prefix = "") => (n === null || n === undefined ? "—" : `${prefix}${Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`);
+  const fmt = (n: number | null, prefix = "") => (n === null || n === undefined ? "—" : `${prefix}${Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
   return (
     <div className="space-y-4">

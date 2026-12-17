@@ -2,7 +2,7 @@
   "commercial": {
     "proof": {
       "title": "Envie o comprovante da transferência",
-      "ourInstruction": "Importante: ao fazer a transferência, escolha a opção de despesas \"OUR\" (e não SHA ou BEN), para que todas as taxas bancárias sejam pagas pelo remetente e recebamos o valor integral.",
+      "ourInstruction": "Ao enviar a transferência SWIFT, escolha a opção de tarifa OUR. Com SHA ou BEN, o valor recebido é menor e a diferença será somada ao seu próximo pedido.",
       "help": "PDF, JPG ou PNG, até 8 MB. Nossa equipe confirma o pagamento manualmente após verificar o comprovante.",
       "choose": "Escolher o arquivo do comprovante",
       "submit": "Enviar comprovante",

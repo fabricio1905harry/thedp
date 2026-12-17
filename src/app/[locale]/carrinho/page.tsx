@@ -50,7 +50,7 @@ export default function CartPage() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium">{item.title}</p>
                 <p className="text-xs text-muted">
-                  {item.color} · {item.size}
+                  {item.color} · {item.sizeLabel ?? item.size}
                 </p>
               </div>
               <input
@@ -107,7 +107,7 @@ export default function CartPage() {
         </button>
       ) : (
         <Link
-          href="/checkout"
+          href="/finalizar-pedido"
           className="btn-primary block text-center mt-8 py-3 text-sm uppercase tracking-wide font-medium"
         >
           {t("proceedToCheckout")}

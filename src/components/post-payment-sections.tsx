@@ -38,7 +38,7 @@ export async function PostPaymentSections({
   const [{ data: order }, { data: items }, { data: prep }, { data: shipment }, { data: invoice }] = await Promise.all([
     supabase
       .from("orders")
-      .select("reserve_stage, reserve_desired_delivery_date, reserve_balance_due_date, reserve_expires_at, reserve_amount")
+      .select("reserve_stage, reserve_desired_delivery_date, reserve_balance_due_date, reserve_expires_at, reserve_amount, reserve_final_notice_at")
       .eq("id", orderId)
       .maybeSingle(),
     supabase.from("order_items").select("id, qty, item_status, product_title, color, size").eq("order_id", orderId).order("id"),
@@ -95,6 +95,7 @@ export async function PostPaymentSections({
           desiredDate={order.reserve_desired_delivery_date}
           dueDate={order.reserve_balance_due_date}
           expiresAt={order.reserve_expires_at}
+          finalNoticeAt={order.reserve_final_notice_at}
           currency={currency}
           deposit={deposit}
           balance={Math.max(0, Math.round((total - deposit) * 100) / 100)}

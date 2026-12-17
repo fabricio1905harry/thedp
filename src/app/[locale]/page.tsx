@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { adaptCtaForSignedIn } from "@/lib/cta-signed-in";
-import { getShopCatalog, pickBestSellers, pickBySlugs } from "@/lib/catalog";
+import { getShopCatalog, pickBestSellers, pickBySlugs, pickFeatured } from "@/lib/catalog";
 import { getCurrentCustomer, isApproved } from "@/lib/auth";
 import { getPublicBlocks } from "@/lib/cms";
 import { operationForSiteMode } from "@/lib/cms-types";
@@ -94,10 +94,7 @@ export default async function HomePage() {
           }
           case "featured_products": {
             const slugs = (content.slugs as string[]) ?? [];
-            const featured =
-              slugs.length > 0
-                ? pickBySlugs(catalog, slugs, Number(content.count) || 6)
-                : catalog.filter((p) => p.isFeatured).slice(0, Number(content.count) || 6);
+            const featured = pickFeatured(catalog, slugs, Number(content.count) || 6);
             return (
               <ProductsModule
                 key={key}

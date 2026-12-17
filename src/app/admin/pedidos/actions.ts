@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { getCurrentStaff } from "@/lib/admin-auth";
+import { flushEmailSoon } from "@/lib/email";
 import { EDITABLE_ORDER_STATUSES } from "@/lib/order-status";
 import { applyReserveMode } from "@/lib/reserve";
 
@@ -13,6 +14,8 @@ async function requireStaff() {
 }
 
 function revalidateOrder(orderId: string) {
+  // item 6: e-mails queued by this change (e.g. Confirmed Order) go out now, not on the hourly round
+  flushEmailSoon();
   revalidatePath(`/admin/pedidos/${orderId}`);
   revalidatePath("/admin/pedidos");
   revalidatePath("/admin");
@@ -108,9 +111,10 @@ async function setOrderChargesImpl(orderId: string, input: OrderChargesInput) {
     demand_surcharge_amount: n(input.demandSurchargeAmount),
     export_declaration_amount: n(input.exportDeclarationAmount),
     other_dhl_amount: n(input.otherDhlAmount),
-    duties_taxes_amount: n(input.dutiesTaxesAmount),
+    // DAP (default): the buyer pays duties to the carrier on delivery, so the TDP charges none
+    duties_taxes_amount: input.dutiesMode === "prepaid" ? n(input.dutiesTaxesAmount) : 0,
     other_charges_amount: n(input.otherChargesAmount),
-    duties_mode: input.dutiesMode ?? null,
+    duties_mode: input.dutiesMode ?? "upon_import",
     delivery_days: input.deliveryDays && input.deliveryDays > 0 ? Math.round(input.deliveryDays) : null,
     charges_note: input.note.trim() || null,
     charges_informed_at: new Date().toISOString(),
@@ -409,6 +413,9 @@ async function reopenOrderForEditingImpl(orderId: string) {
       stock_hold_type: null,
       stock_hold_until: null,
       payment_window_expired_at: null,
+      // item 48c: a re-confirmed order is compared again and needs a new acceptance
+      adjustment_required: false,
+      adjustment_accepted_at: null,
     })
     .eq("id", orderId);
   if (error) throw new Error(error.message);

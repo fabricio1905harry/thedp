@@ -2,7 +2,7 @@
   "commercial": {
     "proof": {
       "title": "Upload your transfer receipt",
-      "ourInstruction": "Important: when sending the transfer, choose the charge option \"OUR\" (not SHA or BEN), so that all bank fees are paid by the sender and we receive the full amount.",
+      "ourInstruction": "When sending the SWIFT transfer, select fee option OUR. With SHA or BEN, the amount received is lower and the difference will be added to your next order.",
       "help": "PDF, JPG or PNG, up to 8 MB. Your payment is confirmed manually by our team after we verify the receipt.",
       "choose": "Choose the receipt file",
       "submit": "Send receipt",

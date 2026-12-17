@@ -25,6 +25,10 @@ async function requireCustomerId() {
 /** INT-09: address collection for international shipping. */
 export async function addAddress(input: AddressInput) {
   const { supabase, customerId } = await requireCustomerId();
+  // item 14: every field the DHL label needs is required (the complement is optional)
+  for (const v of [input.country, input.state, input.city, input.line1, input.postalCode, input.phone]) {
+    if (!String(v ?? "").trim()) throw new Error("Please complete all required address fields.");
+  }
   const { error } = await supabase.from("addresses").insert({
     customer_id: customerId,
     country: input.country,

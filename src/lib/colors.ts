@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { failRead, siteCached } from "@/lib/data-cache";
 
 /**
  * Color normalization (migration 0050). The supplier's color text lives in
@@ -39,14 +40,20 @@ const EMPTY: ColorResolver = {
   name: (id) => id,
 };
 
+const readColorRows = siteCached(async () => {
+  const service = createServiceRoleClient();
+  const [c, m] = await Promise.all([
+    service.from("tdp_colors").select("id, name_en, name_es, name_pt, hex, sort, active").order("sort"),
+    service.from("supplier_color_map").select("supplier_key, tdp_color_id"),
+  ]);
+  if (c.error || m.error) failRead(c.error?.message ?? m.error?.message ?? "colors");
+  return { colors: c.data ?? [], map: m.data ?? [] };
+}, "color-rows");
+
 export const getColorResolver = cache(async (locale: string): Promise<ColorResolver> => {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return EMPTY;
   try {
-    const service = createServiceRoleClient();
-    const [{ data: colors }, { data: map }] = await Promise.all([
-      service.from("tdp_colors").select("id, name_en, name_es, name_pt, hex, sort, active").order("sort"),
-      service.from("supplier_color_map").select("supplier_key, tdp_color_id"),
-    ]);
+    const { colors, map } = await readColorRows();
     const pick = (c: { name_en: string; name_es: string; name_pt: string }) =>
       (locale === "es" ? c.name_es : locale === "pt" ? c.name_pt : c.name_en) || c.name_en;
     const byId = new Map<string, TdpColor>();

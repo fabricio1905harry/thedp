@@ -4,6 +4,9 @@ import type { ProductPricing, Variant } from "@/lib/types";
 import { parseCrop, type ImageCrop } from "@/lib/image-crop";
 import { colorKey, getColorResolver } from "@/lib/colors";
 import { localizedTitle } from "@/lib/product-title";
+import { localizedComposition } from "@/lib/product-language";
+import { createContentReader } from "@/lib/supabase/public";
+import { failRead, siteCached } from "@/lib/data-cache";
 import { matchSize, toSizeInfo, type SizeChartRow, type SizeInfo } from "@/lib/size-format";
 
 export interface CatalogProduct {
@@ -24,8 +27,13 @@ const hasDb = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.
 
 async function getPublicProducts(limit = 50) {
   if (!hasDb()) return [];
-  const supabase = await createClient();
   const op = await currentOperation();
+  return readPublicProducts(op, limit);
+}
+
+// item 19: the public product list is the same for every visitor of an operation — cached on the storefront
+const readPublicProducts = siteCached(async (op: string, limit: number) => {
+  const { client: supabase } = await createContentReader();
   const build = (withOps: boolean) => {
     let q = supabase
       .from("products_public")
@@ -40,8 +48,9 @@ async function getPublicProducts(limit = 50) {
   };
   let res = await build(true);
   if (res.error) res = await build(false);
+  if (res.error) failRead(res.error.message);
   return res.data ?? [];
-}
+}, "public-products");
 
 interface PricedCatalogRow {
   id: string;
@@ -231,13 +240,17 @@ export async function getProductDetail(
   const imageCrops = (imageRows ?? []).map((img) => parseCrop(img.crop));
   const imageColorKeys = (imageRows ?? []).map((img) => (img.color_key as string | null) ?? null);
   const primaryImage = images[0] ?? null;
-  const description =
-    (locale === "es" ? full?.description_es : locale === "en" ? full?.description_en : full?.description) ||
-    full?.description_en ||
-    full?.description ||
-    null;
+  // items 12/53: the EN/ES site never shows the Portuguese description (ES falls back to EN)
+  const rawDescription =
+    (locale === "es"
+      ? full?.description_es || full?.description_en
+      : locale === "en"
+        ? full?.description_en
+        : full?.description || full?.description_en) || null;
   const reference = full?.tdp_ref || (full?.source_id ? `TDP${full.source_id}` : null);
-  const composition = full?.composition ?? null;
+  const composition = localizedComposition(full?.composition ?? null, locale);
+  // item 45: composition and the TDP code have their own lines on the page — not repeated in the text
+  const description = cleanDescription(rawDescription, [full?.composition ?? null, composition, reference]);
   const originCountry = full?.origin_country ?? "BR";
 
   if (!approved) {
@@ -299,7 +312,10 @@ export async function getProductDetail(
     const hex = resolver.hex(raw);
     if (hex) colorHex[label] = hex;
   }
-  const sizes = priced?.sizes ?? [];
+  // item 48d: a size the chart cannot map is "SIZE MAPPING REVIEW REQUIRED" (Admin › Tamanhos)
+  // and stays hidden from buyers until someone maps it
+  const sizeMapped = (sz: string | null | undefined) => !sz || sizeChart.length === 0 || matchSize(sizeChart, sz) !== null;
+  const sizes = (priced?.sizes ?? []).filter((sz) => sizeMapped(sz));
   const sizeInfo: Record<string, SizeInfo> = {};
   for (const sz of sizes) {
     const row = matchSize(sizeChart, sz);
@@ -326,7 +342,7 @@ export async function getProductDetail(
     colors: (priced?.colors ?? []).map((c) => labelByRaw.get(c) ?? c),
     colorHex,
     sizeInfo,
-    variants: (variantRows ?? []).filter((v) => visibleIn(v.visible_ops, operation)).map((v) => ({
+    variants: (variantRows ?? []).filter((v) => visibleIn(v.visible_ops, operation) && sizeMapped(v.size as string | null)).map((v) => ({
       id: v.id,
       size: v.size,
       sizeBr: v.size_br,
@@ -361,6 +377,29 @@ const SOLD_STATUSES = ["reserved", "paid", "processing", "shipped", "delivered"]
  * ranking behind Best Sellers. Supplier stock numbers are only used to
  * decide availability here — they are never sent to the buyer.
  */
+// item 19: variants (sizes/colors in stock) and sales ranking, aggregated and cached on the storefront
+const readCatalogFacets = siteCached(async (ids: string[]) => {
+  const service = createServiceRoleClient();
+  const [v, sold] = await Promise.all([
+    service.from("variants").select("product_id, size, color, stock").in("product_id", ids),
+    service
+      .from("order_items")
+      .select("product_id, qty, item_status, orders!inner ( status )")
+      .in("orders.status", SOLD_STATUSES)
+      .in("item_status", ["available", "requested"])
+      .limit(20000),
+  ]);
+  if (v.error || sold.error) failRead(v.error?.message ?? sold.error?.message ?? "facets");
+  const salesById: Record<string, number> = {};
+  for (const row of sold.data ?? []) {
+    if (row.product_id) salesById[row.product_id] = (salesById[row.product_id] ?? 0) + Number(row.qty);
+  }
+  return {
+    variants: (v.data ?? []) as { product_id: string; size: string | null; color: string | null; stock: number }[],
+    salesById,
+  };
+}, "catalog-facets");
+
 export async function getShopCatalog(approved: boolean): Promise<ShopProduct[]> {
   const [publicProducts, pricingMap] = await Promise.all([getPublicProducts(500), getPricingMap(approved)]);
   const base = publicProducts.map((row) => toCatalogProduct(row, pricingMap));
@@ -374,17 +413,8 @@ export async function getShopCatalog(approved: boolean): Promise<ShopProduct[]> 
   const sales = new Map<string, number>();
 
   try {
-    const service = createServiceRoleClient();
-    const [{ data: variants }, { data: sold }] = await Promise.all([
-      service.from("variants").select("product_id, size, color, stock").in("product_id", ids),
-      service
-        .from("order_items")
-        .select("product_id, qty, item_status, orders!inner ( status )")
-        .in("orders.status", SOLD_STATUSES)
-        .in("item_status", ["available", "requested"])
-        .limit(20000),
-    ]);
-    for (const v of variants ?? []) {
+    const { variants, salesById } = await readCatalogFacets(ids);
+    for (const v of variants) {
       if (Number(v.stock) <= 0) continue;
       inStock.add(v.product_id);
       if (v.size) (sizes.get(v.product_id) ?? sizes.set(v.product_id, new Set()).get(v.product_id)!).add(v.size);
@@ -392,9 +422,7 @@ export async function getShopCatalog(approved: boolean): Promise<ShopProduct[]> 
       const colorId = colorResolver.id(v.color);
       if (colorId) (colors.get(v.product_id) ?? colors.set(v.product_id, new Set()).get(v.product_id)!).add(colorId);
     }
-    for (const row of sold ?? []) {
-      if (row.product_id) sales.set(row.product_id, (sales.get(row.product_id) ?? 0) + Number(row.qty));
-    }
+    for (const [id, qty] of Object.entries(salesById)) sales.set(id, qty);
   } catch {
     // facets/ranking are best-effort; the catalog still renders
   }
@@ -418,11 +446,58 @@ export function pickBestSellers(catalog: ShopProduct[], count: number): ShopProd
   return [...ranked, ...rest].slice(0, count);
 }
 
-/** Manual module selection: keeps the given order, skips unknown/unavailable products. */
+/** Removes "Composição: …"/"Composition: …" lines and repeated composition/code text from a description. */
+export function cleanDescription(text: string | null, repeated: (string | null)[]): string | null {
+  if (!text) return null;
+  let out = text
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(composi[çc][ãa]o|composition|composici[óo]n|material|tecido|fabric|tejido|ref\.?|refer[êe]ncia|reference|referencia)\s*:/i.test(line))
+    .join("\n");
+  for (const r of repeated) {
+    const v = r?.trim();
+    if (v && v.length >= 4) out = out.split(v).join("");
+  }
+  out = out.replace(/[ \t]+([.,;])/g, "$1").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  return out || null;
+}
+
+/**
+ * Manual module selection: keeps the given order, skips unknown/unavailable products.
+ * Each entry may be the product slug, the product address (full URL or /product/<slug>) or the
+ * TDP code (TDP00012) — item 39c: the team pasted addresses/codes and the module came out empty.
+ */
 export function pickBySlugs(catalog: ShopProduct[], slugs: string[], count: number): ShopProduct[] {
-  const bySlug = new Map(catalog.map((p) => [p.slug, p]));
-  return slugs
-    .map((slug) => bySlug.get(slug))
-    .filter((p): p is ShopProduct => Boolean(p) && !p!.soldOut)
-    .slice(0, count);
+  const bySlug = new Map(catalog.map((p) => [p.slug.toLowerCase(), p]));
+  const seen = new Set<string>();
+  const out: ShopProduct[] = [];
+  for (const raw of slugs) {
+    const entry = String(raw ?? "").trim();
+    if (!entry) continue;
+    const last = entry.split(/[?#]/)[0].replace(/\/+$/, "").split("/").pop()?.toLowerCase() ?? "";
+    let product = bySlug.get(last);
+    const code = /^tdp\s*0*(\d+)$/i.exec(last.replace(/[-_]/g, ""));
+    if (!product && code) {
+      const re = new RegExp(`\\bTDP\\s*0*${code[1]}\\b`, "i");
+      product = catalog.find((p) => re.test(p.title) || re.test(p.titleEn ?? "") || re.test(p.slug.replace(/-/g, " ")));
+    }
+    if (!product || product.soldOut || seen.has(product.id)) continue;
+    seen.add(product.id);
+    out.push(product);
+    if (out.length >= count) break;
+  }
+  return out;
+}
+
+/**
+ * "Produtos em destaque" (item 39c): the products listed in the module; when none is listed (or none
+ * of them is available) → products marked "Destaque" in Admin › Produtos; and when there are none
+ * either → the newest available products, so a module that is ON never disappears silently.
+ */
+export function pickFeatured(catalog: ShopProduct[], slugs: string[], count: number): ShopProduct[] {
+  const manual = slugs.length > 0 ? pickBySlugs(catalog, slugs, count) : [];
+  if (manual.length > 0) return manual;
+  const available = catalog.filter((p) => !p.soldOut);
+  const flagged = available.filter((p) => p.isFeatured);
+  if (flagged.length > 0) return flagged.slice(0, count);
+  return [...available].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, count);
 }

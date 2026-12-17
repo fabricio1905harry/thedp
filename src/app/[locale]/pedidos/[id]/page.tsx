@@ -11,8 +11,9 @@ import { OrderPostPayBuyer } from "@/components/order-postpay-buyer";
 import { calculateShipmentPackages, pieceWeightKg } from "@/lib/dhl-packaging";
 import { bankFeeInCurrency, computeAmountDue, ORDER_CHARGE_COLUMNS } from "@/lib/payments";
 import { getSetting } from "@/lib/settings";
+import { localizedTitle } from "@/lib/product-title";
 import { BUYER_CANCELABLE_STATUSES, BUYER_RELEASED_STATUSES, BUYER_STATUS_KEYS } from "@/lib/order-status";
-import { CancelOrderButton, ReturnRequestForm } from "@/components/order-buyer-actions";
+import { AcceptAdjustedOrderButton, CancelOrderButton, ReturnRequestForm } from "@/components/order-buyer-actions";
 import { getColorResolver } from "@/lib/colors";
 import type { Currency } from "@/lib/types";
 import { OriginalVsConfirmed } from "@/components/original-vs-confirmed";
@@ -57,7 +58,7 @@ export default async function OrderConfirmationPage({
           .from("order_items")
           .select(`
             id, qty, unit_price, item_status, original_qty, original_unit_price, added_by_tdp, variant_id, product_id,
-            variants ( color, size, sku, products ( title, slug ) )
+            variants ( color, size, sku, products ( title, title_en, title_es, slug ) )
           `)
           .eq("order_id", id),
         supabase.from("shipments").select("*").eq("order_id", id).maybeSingle(),
@@ -185,6 +186,14 @@ export default async function OrderConfirmationPage({
 
       {paymentFlag === "canceled" && <PaymentCanceledLogger orderId={order.id} />}
 
+      {order.status === "confirmed_awaiting_payment" && order.adjustment_required && !order.adjustment_accepted_at && (
+        <div className="border border-foreground p-6 space-y-3">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.3em]">{t("orderActions.adjustedTitle")}</h2>
+          <p className="text-sm text-muted leading-relaxed">{t("orderActions.adjustedText")}</p>
+          <AcceptAdjustedOrderButton orderId={order.id} />
+        </div>
+      )}
+
       {due && order.status === "confirmed_awaiting_payment" && (
         <DeliveryModeChoice orderId={order.id} current={order.payment_mode === "reserve" ? "reserve" : "standard"} minDate={new Date(requestedAt + 86_400_000).toISOString().slice(0, 10)} />
       )}
@@ -248,7 +257,7 @@ export default async function OrderConfirmationPage({
                   {t("order.shippingCardTitle")}
                 </h3>
                 <p className="text-xs text-muted">
-                  {t("order.modalityLabel")} <strong className="text-foreground">{order.incoterm || "DDU"}</strong> {t("order.priorityFreight")}
+                  {t("order.modalityLabel")} <strong className="text-foreground">{order.incoterm === "DDP" || order.duties_mode === "prepaid" ? "DDP" : "DAP"}</strong> {t("order.priorityFreight")}
                 </p>
               </div>
             </div>
@@ -320,7 +329,7 @@ export default async function OrderConfirmationPage({
             const product = Array.isArray(variant?.products) ? variant?.products[0] : variant?.products;
             return {
               id: item.id,
-              title: product?.title || t("order.defaultProductTitle"),
+              title: (product ? localizedTitle({ title: product.title, titleEn: product.title_en, titleEs: product.title_es }, locale) : "") || t("order.defaultProductTitle"),
               color: variant?.color ? colorNames.label(variant.color) : null,
               size: variant?.size ?? null,
               qty: item.qty,
@@ -355,8 +364,10 @@ export default async function OrderConfirmationPage({
           <div className="text-xs text-foreground space-y-1 font-light leading-relaxed">
             <p className="font-semibold text-sm">{shippingAddr.name || customer.email}</p>
             <p>{shippingAddr.address || shippingAddr.line1}</p>
+            {(shippingAddr.line2 || shippingAddr.complement) && <p>{shippingAddr.line2 || shippingAddr.complement}</p>}
             <p>{shippingAddr.city}, {shippingAddr.state} {shippingAddr.postalCode || shippingAddr.postal_code}</p>
             <p className="font-medium">{shippingAddr.countryCode || shippingAddr.country || t("order.defaultCountry")}</p>
+            {shippingAddr.phone && <p>{shippingAddr.phone}</p>}
           </div>
         </div>
 
@@ -379,7 +390,11 @@ export default async function OrderConfirmationPage({
             <div className="flex justify-between gap-4">
               <span className="text-muted">{t("order.dutiesEstimate")}</span>
               <span className="font-medium text-right">
-                {chargesInformed ? formatCurrency(Number(order.duties_estimate), order.currency) : t("checkout.toBeInformed")}
+                {order.duties_mode !== "prepaid"
+                  ? t("checkout.dutiesOnDelivery")
+                  : chargesInformed
+                    ? formatCurrency(Number(order.duties_estimate), order.currency)
+                    : t("checkout.toBeInformed")}
               </span>
             </div>
             {chargesInformed && order.duties_mode && (
@@ -392,6 +407,11 @@ export default async function OrderConfirmationPage({
                 <span className="text-muted">+</span>
                 <span className="font-medium">{formatCurrency(Number(order.other_charges_amount), order.currency)}</span>
               </div>
+            )}
+            {Number(order.prior_shortfall_amount ?? 0) > 0 && (
+              <p className="text-[11px] text-muted">
+                {t("orderActions.priorShortfall", { amount: formatCurrency(Number(order.prior_shortfall_amount), order.currency) })}
+              </p>
             )}
             <div className="flex justify-between pt-2 border-t border-border font-serif text-base font-semibold text-foreground">
               <span>
@@ -430,7 +450,7 @@ export default async function OrderConfirmationPage({
               <div key={item.id} className={`py-3 flex items-center justify-between text-xs ${inactive ? "opacity-60" : ""}`}>
                 <div>
                   <h4 className={`font-serif text-sm font-medium text-foreground ${inactive ? "line-through" : ""}`}>
-                    {product?.title || t("order.defaultProductTitle")}
+                    {(product ? localizedTitle({ title: product.title, titleEn: product.title_en, titleEs: product.title_es }, locale) : "") || t("order.defaultProductTitle")}
                   </h4>
                   <p className="text-[11px] text-muted">
                     {t("checkout.colorLabel")} {colorNames.label(variant?.color)} • {t("order.sizeFullLabel")} {variant?.size} • {t("checkout.qtyLabel")} {item.qty}

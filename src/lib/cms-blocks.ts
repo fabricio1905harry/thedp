@@ -335,7 +335,7 @@ export const BLOCK_DEFS: BlockDef[] = [
     scope: "home",
     key: "featured_products",
     label: "Produtos em destaque",
-    description: "Produtos escolhidos manualmente (slug = o endereço do produto, mostrado em Admin → Produtos).",
+    description: "Produtos escolhidos manualmente: slug, endereço do produto ou código TDP (um por linha). Vazio = produtos marcados como Destaque em Admin → Produtos; sem nenhum marcado, mostra os mais recentes.",
     defaultActive: true,
     defaultSort: 70,
     defaultOperations: ALL_OPERATIONS,
@@ -343,7 +343,7 @@ export const BLOCK_DEFS: BlockDef[] = [
     fields: [
       text("title", "Título"),
       { key: "count", label: "Quantidade de produtos", kind: "number" },
-      { key: "slugs", label: "Produtos — um slug por linha, na ordem de exibição", kind: "slugs" },
+      { key: "slugs", label: "Produtos — slug, endereço ou código TDP, um por linha, na ordem de exibição", kind: "slugs" },
     ],
     defaults: {
       title: t("Featured products", "Productos destacados", "Produtos em destaque"),
@@ -412,7 +412,7 @@ export const BLOCK_DEFS: BlockDef[] = [
       url("cta_link", "Link do “Ver tudo”"),
     ],
     defaults: {
-      title: t("Shop the look", "Compra el look", "Shop the look"),
+      title: t("Shop the look", "Compra el look", "Compre o look"),
       count: 3,
       cta_text: t("All lookbooks", "Todos los lookbooks", "Todos os lookbooks"),
       cta_link: "/lookbooks",
@@ -823,17 +823,24 @@ export const BLOCK_DEFS: BlockDef[] = [
     scope: "site",
     key: "social",
     label: "Rodapé — contatos e redes sociais",
-    description: "WhatsApp e e-mail clicáveis, Instagram e LinkedIn. Campos vazios não aparecem. WhatsApp vazio usa o número de Admin → WhatsApp.",
+    description: "WhatsApp e e-mail clicáveis, endereço, Instagram e LinkedIn — no rodapé e na página Contato. Campos vazios não aparecem. O WhatsApp vem de Admin → WhatsApp.",
     defaultActive: true,
     defaultSort: 40,
     defaultOperations: ALL_OPERATIONS,
     fields: [
       plain("whatsapp", "WhatsApp (reserva)", "O número vem de Admin → WhatsApp; este campo só é usado se lá estiver vazio."),
       plain("email", "E-mail de contato"),
+      { key: "address", label: "Endereço (uma linha por linha do endereço)", kind: "textarea" },
       url("instagram", "Instagram (URL)"),
       url("linkedin", "LinkedIn (URL)"),
     ],
-    defaults: { whatsapp: "", email: "", instagram: "", linkedin: "" },
+    defaults: {
+      whatsapp: "",
+      email: "ricardo@thedressingproject.com",
+      address: "Av. Dr. Cardoso de Melo, 626, cj. 1103\n04548-003 · São Paulo · Brazil",
+      instagram: "https://www.instagram.com/thedressingproject",
+      linkedin: "",
+    },
   },
   {
     scope: "site",
