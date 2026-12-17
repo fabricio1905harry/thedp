@@ -57,10 +57,12 @@ export interface NotificationEventDef {
 
 export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
   { code: "wholesale_account_approved", group: "Conta", label: "Conta de atacado aprovada", description: "Enviada quando a TDP aprova o cadastro de atacado (PDF pág. 27: WHOLESALE ACCOUNT APPROVED).", placeholders: ["buyer_name", "store_name", "account_link"], channels: ["email"] },
+  { code: "wholesale_application_received", group: "Conta", label: "Cadastro recebido", description: "Enviada assim que o lojista se cadastra: o pedido de conta de atacado está em análise.", placeholders: ["buyer_name", "store_name", "account_link"], channels: ["email"] },
+  { code: "password_reset", group: "Conta", label: "Recuperar senha", description: "Enviada na hora, quando alguém pede \"Esqueci minha senha\". {reset_link} vira um botão; o link expira (padrão do Supabase: 1 hora).", placeholders: ["reset_link"], channels: ["email"] },
   { code: "wholesale_more_info", group: "Conta", label: "Cadastro: mais informações necessárias", description: "Enviada quando a TDP pede mais informações sobre o cadastro. {note} traz o que foi pedido.", placeholders: ["buyer_name", "store_name", "note", "account_link"], channels: ["email"] },
   { code: "wholesale_account_rejected", group: "Conta", label: "Cadastro recusado", description: "Enviada quando o cadastro é recusado. Só é enviada se este texto estiver aprovado; sem texto aprovado nenhum e-mail sai.", placeholders: ["buyer_name", "store_name", "note"], channels: ["email"] },
-  { code: "order_request_received", group: "Pedido", label: "Order Request recebida", description: "Enviada quando o comprador envia o Order Request.", placeholders: ["buyer_name", "order_number", "order_link"], channels: ["email", "whatsapp"] },
-  { code: "stock_confirmed", group: "Pedido", label: "Estoque confirmado / Confirmed Order pronto", description: "Enviada quando o pedido é liberado para pagamento.", placeholders: ["buyer_name", "order_number", "order_link", "total", "hold_until"], channels: ["email", "whatsapp", "sms"] },
+  { code: "order_request_received", group: "Pedido", label: "Order Request recebida", description: "Enviada quando o comprador envia o Order Request. {duties_line} = a frase \"impostos pagos na entrega (DAP)\" — fica vazia em pedido DDP.", placeholders: ["buyer_name", "store_name", "order_number", "order_link", "subtotal", "duties_line"], channels: ["email", "whatsapp"] },
+  { code: "stock_confirmed", group: "Pedido", label: "Estoque confirmado / Confirmed Order pronto", description: "Enviada quando o pedido é liberado para pagamento. {freight} = frete DHL; {duties_line} = a frase \"impostos pagos na entrega (DAP)\" — fica vazia em pedido DDP.", placeholders: ["buyer_name", "store_name", "order_number", "order_link", "subtotal", "freight", "total", "hold_until", "duties_line"], channels: ["email", "whatsapp", "sms"] },
   { code: "payment_window_expiring", group: "Pedido", label: "Janela de pagamento expirando (lembrete)", description: "Lembrete algumas horas antes de a reserva de estoque expirar (horas configuráveis).", placeholders: ["buyer_name", "order_number", "order_link", "hold_until"], channels: ["email", "whatsapp", "sms"] },
   { code: "payment_window_expired", group: "Pedido", label: "Janela de pagamento expirada", description: "Enviada quando o prazo de pagamento vence e o estoque é liberado.", placeholders: ["buyer_name", "order_number", "order_link"], channels: ["email", "whatsapp"] },
   { code: "payment_received", group: "Pagamento", label: "Pagamento recebido", description: "Enviada quando um pagamento (integral ou saldo) é confirmado.", placeholders: ["buyer_name", "order_number", "order_link", "amount"], channels: ["email", "whatsapp", "sms"] },
@@ -109,6 +111,19 @@ export const EMAIL_DRAFTS: Record<string, DraftSet> = {
       ["Sua conta de atacado na The Dressing Project foi aprovada. Agora você já pode entrar para ver os preços de atacado e enviar seus pedidos.", "Entrar: {account_link}"],
     ]
   ),
+  wholesale_application_received: email(
+    ["We received your wholesale application", "Recibimos tu solicitud mayorista", "Recebemos o seu cadastro de atacado"],
+    [
+      ["Thank you for applying for a wholesale account for {store_name} at The Dressing Project. Our team reviews every application and you will hear from us soon.", "Your account: {account_link}"],
+      ["Gracias por solicitar una cuenta mayorista para {store_name} en The Dressing Project. Nuestro equipo revisa cada solicitud y pronto tendrás noticias nuestras.", "Tu cuenta: {account_link}"],
+      ["Obrigado por pedir uma conta de atacado para {store_name} na The Dressing Project. Nossa equipe analisa cada cadastro e em breve você terá notícias.", "Sua conta: {account_link}"],
+    ]
+  ),
+  password_reset: {
+    en: { subject: "Reset your password", body: "Hello,\n\nWe received a request to reset the password of your The Dressing Project account. The link below expires soon; if you did not ask for it, just ignore this e-mail.\n\nReset password: {reset_link}" },
+    es: { subject: "Restablece tu contraseña", body: "Hola,\n\nRecibimos una solicitud para restablecer la contraseña de tu cuenta en The Dressing Project. El enlace de abajo vence pronto; si no lo pediste, ignora este e-mail.\n\nRestablecer contraseña: {reset_link}" },
+    pt: { subject: "Redefina a sua senha", body: "Olá,\n\nRecebemos um pedido para redefinir a senha da sua conta na The Dressing Project. O link abaixo expira em breve; se não foi você, é só ignorar este e-mail.\n\nRedefinir senha: {reset_link}" },
+  },
   wholesale_more_info: email(
     ["More information needed for your wholesale application", "Necesitamos más información para tu solicitud mayorista", "Precisamos de mais informações para o seu cadastro de atacado"],
     [
@@ -128,17 +143,17 @@ export const EMAIL_DRAFTS: Record<string, DraftSet> = {
   order_request_received: email(
     ["Order Request received — {order_number}", "Solicitud de pedido recibida — {order_number}", "Order Request recebida — {order_number}"],
     [
-      ["We received your Order Request {order_number}. Availability will be confirmed before payment — nothing is charged yet.", "Track it here: {order_link}"],
-      ["Recibimos tu solicitud de pedido {order_number}. La disponibilidad se confirmará antes del pago; todavía no se cobra nada.", "Síguela aquí: {order_link}"],
-      ["Recebemos o seu Order Request {order_number}. A disponibilidade será confirmada antes do pagamento — nada foi cobrado ainda.", "Acompanhe aqui: {order_link}"],
+      ["We received your Order Request {order_number}. Availability will be confirmed before payment — nothing is charged yet.", "{duties_line}", "Track it here: {order_link}"],
+      ["Recibimos tu solicitud de pedido {order_number}. La disponibilidad se confirmará antes del pago; todavía no se cobra nada.", "{duties_line}", "Síguela aquí: {order_link}"],
+      ["Recebemos o seu Order Request {order_number}. A disponibilidade será confirmada antes do pagamento — nada foi cobrado ainda.", "{duties_line}", "Acompanhe aqui: {order_link}"],
     ]
   ),
   stock_confirmed: email(
     ["Your Confirmed Order is ready — {order_number}", "Tu pedido confirmado está listo — {order_number}", "Seu Confirmed Order está pronto — {order_number}"],
     [
-      ["Stock for order {order_number} is confirmed. Total: {total}. Your pieces are held until {hold_until}.", "Review and pay here: {order_link}"],
-      ["El stock del pedido {order_number} está confirmado. Total: {total}. Tus piezas están reservadas hasta {hold_until}.", "Revisa y paga aquí: {order_link}"],
-      ["O estoque do pedido {order_number} foi confirmado. Total: {total}. Suas peças estão reservadas até {hold_until}.", "Confira e pague aqui: {order_link}"],
+      ["Stock for order {order_number} is confirmed. Merchandise: {subtotal} · DHL freight: {freight} · Total: {total}. Your pieces are held until {hold_until}.", "{duties_line}", "Review my order: {order_link}"],
+      ["El stock del pedido {order_number} está confirmado. Mercancía: {subtotal} · Flete DHL: {freight} · Total: {total}. Tus piezas están reservadas hasta {hold_until}.", "{duties_line}", "Revisar mi pedido: {order_link}"],
+      ["O estoque do pedido {order_number} foi confirmado. Mercadoria: {subtotal} · Frete DHL: {freight} · Total: {total}. Suas peças estão reservadas até {hold_until}.", "{duties_line}", "Revisar meu pedido: {order_link}"],
     ]
   ),
   payment_window_expiring: email(
@@ -395,9 +410,23 @@ export function buildTemplateVars(payload: Record<string, unknown>, locale: Noti
     cart_items: String(payload.cart_items_text ?? ""),
     item_count: payload.item_count !== undefined ? String(payload.item_count) : "",
     cart_total: fmtMoney(payload.cart_total, currency, locale),
-    store_name: String(payload.store_name ?? ""),
+    store_name: String(payload.store_name ?? "") || String(payload.buyer_name ?? ""),
+    subtotal: fmtMoney(payload.subtotal, currency, locale),
+    freight: fmtMoney(payload.freight, currency, locale),
+    // item 6: the "duties paid on delivery" line only for DAP orders (empty for DDP / prepaid)
+    duties_line:
+      payload.duties_mode === "prepaid" || payload.incoterm === "DDP"
+        ? ""
+        : payload.order_id
+          ? {
+              en: "Import duties and taxes are paid by you to the carrier on delivery (DAP).",
+              es: "Los aranceles e impuestos de importación los pagas al transportista en la entrega (DAP).",
+              pt: "Os impostos de importação são pagos por você ao transportador na entrega (DAP).",
+            }[locale]
+          : "",
     note: String(payload.note ?? ""),
     account_link: `${origin}/${locale}/minha-conta`,
+    reset_link: String(payload.reset_link ?? ""),
   };
   return vars;
 }
@@ -436,5 +465,8 @@ export function samplePayload(): Record<string, unknown> {
     cart_items_text: "- Linen Midi Dress · Ivory / M × 6\n- Silk Slip Dress · Black / S × 4",
     item_count: 10,
     cart_total: 2480,
+    store_name: "Maria Boutique",
+    subtotal: 3900,
+    freight: 280,
   };
 }

@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { COUNTRY_CODES } from "@/lib/countries";
+import { flushEmailSoon } from "@/lib/email";
 
 export interface SignUpState {
   status: "idle" | "success" | "error";
@@ -78,6 +79,8 @@ export async function signUpCustomer(_prev: SignUpState, formData: FormData): Pr
     });
 
     if (error) return { status: "error", message: error.message };
+    // item 6: "application received" (queued by the database on signup) goes out now
+    flushEmailSoon();
     return { status: "success" };
   } catch {
     return { status: "error", message: "Unexpected error while creating the account. Please try again." };

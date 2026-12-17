@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { findTemplate, loadTemplateIndex, renderTemplateRow } from "@/lib/notification-templates";
+import { EMAIL_DRAFTS } from "@/lib/notification-events";
 
 /**
  * Transactional e-mail. Rows queue in email_outbox (status queued) and are
@@ -12,10 +14,23 @@ type Locale = "en" | "es" | "pt";
 type Payload = Record<string, unknown>;
 
 const SIGN: Record<Locale, string> = {
-  en: "The Dressing Project",
-  es: "The Dressing Project",
-  pt: "The Dressing Project",
+  en: "The Dressing Project — Wholesale Team",
+  es: "The Dressing Project — Wholesale Team",
+  pt: "The Dressing Project — Wholesale Team",
 };
+
+const OPEN: Record<Locale, string> = { en: "Open", es: "Abrir", pt: "Abrir" };
+
+/** "Pay here: https://…" → { label: "Pay here", url } — a line that ends in a link becomes a button. */
+export function buttonLine(line: string): { label: string; url: string } | null {
+  const m = line.trim().match(/^(.{0,90}?)\s*[:：]?\s*(https?:\/\/\S+)$/);
+  if (!m) return null;
+  return { label: m[1].replace(/[:：\s]+$/, "").trim(), url: m[2] };
+}
+
+function linkify(html: string) {
+  return html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#111;text-decoration:underline;word-break:break-all">$1</a>');
+}
 
 function loc(l: string | null | undefined): Locale {
   return l === "es" || l === "pt" ? l : "en";
@@ -32,8 +47,17 @@ interface Rendered {
   quote?: { label: string; text: string };
 }
 
-/** Logo shown at the top of every e-mail (public image, rendered at a fixed width). */
-export const EMAIL_LOGO_URL = "https://fkyrjdunrfkfpydufxuq.supabase.co/storage/v1/object/public/aleatrorio/marca-vertical_6.png";
+/**
+ * Logo shown at the top of every e-mail (public image, rendered at a fixed width): env EMAIL_LOGO_URL,
+ * else the TDP logo served by the site itself (/brand/logo-vertical.png).
+ */
+const LEGACY_LOGO_URL = "https://fkyrjdunrfkfpydufxuq.supabase.co/storage/v1/object/public/aleatrorio/marca-vertical_6.png";
+export function emailLogoUrl(): string {
+  if (process.env.EMAIL_LOGO_URL) return process.env.EMAIL_LOGO_URL;
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+  return origin ? `${origin}/brand/logo-vertical.png` : LEGACY_LOGO_URL;
+}
+export const EMAIL_LOGO_URL = LEGACY_LOGO_URL;
 
 function render(template: string, locale: Locale, payload: Payload): Rendered | null {
   const name = (payload.buyer_name as string) || "";
@@ -193,7 +217,19 @@ const FOOTER_NOTE: Record<Locale, string> = {
  */
 function toHtml(lines: string[], locale: Locale, quote?: { label: string; text: string }) {
   const [first, ...rest] = lines.filter(Boolean);
-  const para = (l: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#1a1a1a">${escapeHtml(l).replace(/\n/g, "<br>")}</p>`;
+  const para = (l: string) => {
+    const b = buttonLine(l);
+    if (b) {
+      const label = escapeHtml(b.label || OPEN[locale]);
+      return (
+        `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:8px auto 22px"><tr>` +
+        `<td align="center" style="background:#111;border-radius:2px">` +
+        `<a href="${escapeHtml(b.url)}" style="display:inline-block;padding:14px 30px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#ffffff;text-decoration:none;font-weight:bold">${label}</a>` +
+        `</td></tr></table>`
+      );
+    }
+    return `<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#1a1a1a">${linkify(escapeHtml(l)).replace(/\n/g, "<br>")}</p>`;
+  };
   const body = [first ? `<p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:#111;font-weight:bold">${escapeHtml(first)}</p>` : "", ...rest.map(para)].join("");
   const quoted = quote
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0"><tr><td style="border-left:3px solid #111;background:#f6f6f4;padding:14px 18px">` +
@@ -208,9 +244,9 @@ function toHtml(lines: string[], locale: Locale, quote?: { label: string; text: 
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0efeb"><tr><td align="center" style="padding:32px 12px">` +
     `<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:4px;font-family:Arial,Helvetica,sans-serif">` +
     `<tr><td align="center" style="padding:34px 32px 22px;border-bottom:1px solid #ecebe6">` +
-    `<img src="${EMAIL_LOGO_URL}" width="130" alt="The Dressing Project" style="display:block;width:130px;max-width:60%;height:auto;border:0;outline:none;margin:0 auto"></td></tr>` +
+    `<img src="${emailLogoUrl()}" width="130" alt="The Dressing Project" style="display:block;width:130px;max-width:60%;height:auto;border:0;outline:none;margin:0 auto"></td></tr>` +
     `<tr><td style="padding:32px 36px 12px">${body}${quoted}</td></tr>` +
-    `<tr><td style="padding:12px 36px 34px"><table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:8px"><tr><td style="border-top:1px solid #111;padding-top:12px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#111;font-weight:bold">${SIGN[locale]}</td></tr></table></td></tr>` +
+    `<tr><td align="center" style="padding:6px 36px 34px"><table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr><td align="center" style="border-top:1px solid #111;padding-top:12px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#111;font-weight:bold;text-align:center">${SIGN[locale]}</td></tr></table></td></tr>` +
     `</table>` +
     `<p style="margin:18px 0 0;max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#8a8a85;text-align:center">${quote ? `${escapeHtml(FOOTER_NOTE[locale])}<br>` : ""}${site}</p>` +
     `</td></tr></table></body></html>`
@@ -242,7 +278,8 @@ export async function sendEmailNow(input: { to: string; subject: string; lines: 
         from: process.env.EMAIL_FROM,
         to: [input.to],
         cc: cc.length > 0 ? cc : undefined,
-        reply_to: process.env.EMAIL_REPLY_TO || undefined,
+        // item 6: answers go to ricardo@ unless EMAIL_REPLY_TO says otherwise
+        reply_to: process.env.EMAIL_REPLY_TO || "ricardo@thedressingproject.com",
         subject: input.subject,
         html: toHtml(input.lines, l, input.quote),
         text: [...input.lines.filter(Boolean), input.quote ? `${input.quote.label}:\n${input.quote.text}` : ""].filter(Boolean).join("\n\n"),
@@ -325,6 +362,10 @@ export async function flushEmailOutbox(limit = 25): Promise<FlushResult> {
           result.held = (result.held ?? 0) + 1;
           await logOutcome(row.id, row, "queued", "Aguardando aprovação do template (Admin → Notificações)");
           continue;
+        } else if (EMAIL_DRAFTS[row.template]?.[l]) {
+          // event with no text in the Admin yet (e.g. a new e-mail): the text in code goes out
+          const r = renderTemplateRow(EMAIL_DRAFTS[row.template][l], payload, l);
+          rendered = { subject: r.subject, lines: r.lines };
         }
       }
     }
@@ -395,5 +436,24 @@ export async function queueEmail(toEmail: string, template: string, locale: stri
     return !error;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Item 6: e-mails go out when the event happens, not on the hourly round.
+ * Call after an action that queued (or made the database queue) an e-mail; the
+ * flush runs after the response is sent, so the user never waits for it.
+ */
+export function flushEmailSoon(limit = 10): void {
+  try {
+    after(async () => {
+      try {
+        await flushEmailOutbox(limit);
+      } catch (err) {
+        console.error("[email] flush after action failed:", err);
+      }
+    });
+  } catch {
+    // outside a request (cron/scripts): the hourly flush sends it
   }
 }

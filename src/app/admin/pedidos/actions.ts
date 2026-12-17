@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { getCurrentStaff } from "@/lib/admin-auth";
+import { flushEmailSoon } from "@/lib/email";
 import { EDITABLE_ORDER_STATUSES } from "@/lib/order-status";
 import { applyReserveMode } from "@/lib/reserve";
 
@@ -13,6 +14,8 @@ async function requireStaff() {
 }
 
 function revalidateOrder(orderId: string) {
+  // item 6: e-mails queued by this change (e.g. Confirmed Order) go out now, not on the hourly round
+  flushEmailSoon();
   revalidatePath(`/admin/pedidos/${orderId}`);
   revalidatePath("/admin/pedidos");
   revalidatePath("/admin");

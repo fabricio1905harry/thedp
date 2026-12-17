@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
-import { queueTeamNotice, siteOrigin } from "@/lib/email";
+import { flushEmailSoon, queueTeamNotice, siteOrigin } from "@/lib/email";
 import { BUYER_CANCELABLE_STATUSES } from "@/lib/order-status";
 import { getCurrentCustomer } from "@/lib/auth";
 import { computeAmountDue, ORDER_CHARGE_COLUMNS } from "@/lib/payments";
@@ -159,6 +159,7 @@ export async function cancelOrderRequest(orderId: string, reason?: string): Prom
     await supabase.rpc("resolve_action", { p_dedupe: `order_above_stock:${orderId}` });
 
     const origin = siteOrigin();
+    flushEmailSoon();
     await queueTeamNotice("internal_new_contact", {
       subject: "Pedido cancelado pelo comprador",
       sender: customer.email,
@@ -217,6 +218,7 @@ export async function requestOrderReturn(orderId: string, message: string, local
     if (error) return { error: "failed" };
 
     const origin = siteOrigin();
+    flushEmailSoon();
     await queueTeamNotice("internal_new_contact", {
       subject: "Devolução / pós-venda",
       sender: profile?.name || customer.email,

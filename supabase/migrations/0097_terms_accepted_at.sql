@@ -1,6 +1,7 @@
 -- 0097 — Item 11 (relatório 15/12): no cadastro, a caixinha obrigatória
 -- "Aceito os Termos de uso, os Termos de atacado e a Política de privacidade"
 -- grava a data do aceite em customers.terms_accepted_at.
+-- Item 6: o cadastro de atacado dispara o e-mail "cadastro recebido".
 -- Pode rodar de novo.
 
 alter table customers add column if not exists terms_accepted_at timestamptz;
@@ -46,6 +47,16 @@ begin
          then case when c = 'BR' then 'br_b2b' else 'intl_b2b' end end,
     case when coalesce(m ->> 'terms_accepted', '') = 'true' then now() end
   );
+  -- item 6: "application received" e-mail for wholesale signups (never blocks the signup)
+  if ctype = 'business' then
+    begin
+      perform queue_notification('wholesale_application_received', new.id, null,
+        jsonb_build_object('store_name', coalesce(m ->> 'company_name', '')),
+        'wholesale_application_received:' || new.id);
+    exception when others then
+      null;
+    end;
+  end if;
   return new;
 end;
 $function$;
