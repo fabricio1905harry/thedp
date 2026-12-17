@@ -38,6 +38,7 @@ export function AddressForm() {
       <div className="grid grid-cols-2 gap-4">
         <Field label={t("state")}>
           <input
+            required
             value={form.state}
             onChange={(e) => setForm((f) => ({ ...f, state: e.target.value }))}
             className="w-full border border-border px-3 py-2 text-sm"
@@ -45,6 +46,7 @@ export function AddressForm() {
         </Field>
         <Field label={t("city")}>
           <input
+            required
             value={form.city}
             onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
             className="w-full border border-border px-3 py-2 text-sm"
@@ -69,6 +71,7 @@ export function AddressForm() {
       <div className="grid grid-cols-2 gap-4">
         <Field label={t("postalCode")}>
           <input
+            required
             value={form.postalCode}
             onChange={(e) => setForm((f) => ({ ...f, postalCode: e.target.value }))}
             className="w-full border border-border px-3 py-2 text-sm"
@@ -76,6 +79,7 @@ export function AddressForm() {
         </Field>
         <Field label={t("phone")}>
           <input
+            required
             value={form.phone}
             onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
             className="w-full border border-border px-3 py-2 text-sm"

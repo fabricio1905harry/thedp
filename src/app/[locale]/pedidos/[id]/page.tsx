@@ -364,8 +364,10 @@ export default async function OrderConfirmationPage({
           <div className="text-xs text-foreground space-y-1 font-light leading-relaxed">
             <p className="font-semibold text-sm">{shippingAddr.name || customer.email}</p>
             <p>{shippingAddr.address || shippingAddr.line1}</p>
+            {(shippingAddr.line2 || shippingAddr.complement) && <p>{shippingAddr.line2 || shippingAddr.complement}</p>}
             <p>{shippingAddr.city}, {shippingAddr.state} {shippingAddr.postalCode || shippingAddr.postal_code}</p>
             <p className="font-medium">{shippingAddr.countryCode || shippingAddr.country || t("order.defaultCountry")}</p>
+            {shippingAddr.phone && <p>{shippingAddr.phone}</p>}
           </div>
         </div>
 

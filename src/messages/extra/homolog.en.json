@@ -10,7 +10,7 @@
     "errors": {
       "auth": "Please sign in again.",
       "empty": "Your cart is empty.",
-      "address": "Please complete the recipient name, address and city.",
+      "address": "Please complete the recipient name, street and number, city, state, postal code and phone.",
       "country": "Please choose the delivery country.",
       "generic": "We could not complete your order. Please try again."
     },

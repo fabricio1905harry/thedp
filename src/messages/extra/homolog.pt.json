@@ -10,7 +10,7 @@
     "errors": {
       "auth": "Entre novamente na sua conta.",
       "empty": "Seu carrinho está vazio.",
-      "address": "Preencha o nome do destinatário, o endereço e a cidade.",
+      "address": "Preencha o nome do destinatário, rua e número, cidade, estado, CEP e telefone.",
       "country": "Escolha o país de entrega.",
       "generic": "Não foi possível concluir o pedido. Tente novamente."
     },

@@ -71,7 +71,10 @@ export async function placeOrderServerAction(
     // The delivery address must be real: no placeholder fallbacks.
     const typed = input.customAddress;
     const countryCode = String(typed?.countryCode ?? "").toUpperCase();
-    if (!typed || !typed.name?.trim() || !typed.address?.trim() || !typed.city?.trim()) {
+    if (
+      !typed || !typed.name?.trim() || !typed.address?.trim() || !typed.city?.trim() ||
+      !typed.state?.trim() || !typed.postalCode?.trim() || !typed.phone?.trim()
+    ) {
       return { success: false, errorCode: "address", error: "Please complete the delivery address." };
     }
     if (!COUNTRY_CODES.includes(countryCode)) {
@@ -110,12 +113,16 @@ export async function placeOrderServerAction(
       ...typed,
       name: typed.name.trim().slice(0, 200),
       address: typed.address.trim().slice(0, 300),
+      // item 14: separate complement (line2, as DHL and the invoice read it) and phone
+      complement: (typed.complement ?? "").trim().slice(0, 200),
+      phone: (typed.phone ?? "").trim().slice(0, 40),
       city: typed.city.trim().slice(0, 120),
       state: (typed.state ?? "").trim().slice(0, 120),
       postalCode: (typed.postalCode ?? "").trim().slice(0, 40),
       countryCode,
       email: customer.email,
     };
+    const shippingAddress = { ...address, line2: address.complement || undefined };
 
     const orderNum = `TD-${Math.floor(100000 + Math.random() * 900000)}`;
 
@@ -136,7 +143,7 @@ export async function placeOrderServerAction(
         total: subtotal,
         // DAP by default: duties paid by the buyer on delivery (DDP only when the TDP charges them)
         incoterm: "DAP",
-        shipping_address: address,
+        shipping_address: shippingAddress,
         // suggested packaging only, to help the TDP quote DHL
         quote_snapshot: {
           packaging,
@@ -187,8 +194,9 @@ export async function placeOrderServerAction(
           state: address.state || null,
           city: address.city,
           line1: address.address,
+          line2: address.complement || null,
           postal_code: address.postalCode || "",
-          phone: null,
+          phone: address.phone || null,
         });
       }
     }

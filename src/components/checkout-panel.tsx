@@ -20,6 +20,8 @@ interface Address {
   state?: string | null;
   city: string | null;
   line1: string;
+  line2?: string | null;
+  phone?: string | null;
   postal_code: string | null;
 }
 
@@ -30,6 +32,8 @@ export interface CheckoutDefaults {
   deliveryAddress: string;
   /** ISO country code chosen at signup */
   country: string;
+  /** phone from the wholesale application */
+  phone?: string;
 }
 
 export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; defaults: CheckoutDefaults }) {
@@ -64,6 +68,8 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
   // Prefill: newest saved address → wholesale application delivery address → empty.
   const [recipientName, setRecipientName] = useState(defaults.recipientName);
   const [addressLine, setAddressLine] = useState(first?.line1 ?? defaults.deliveryAddress);
+  const [complement, setComplement] = useState(first?.line2 ?? "");
+  const [phone, setPhone] = useState(first?.phone ?? defaults.phone ?? "");
   const [city, setCity] = useState(first?.city ?? "");
   const [state, setState] = useState(first?.state ?? "");
   const pieceCount = items.reduce((sum, i) => sum + i.qty, 0);
@@ -105,7 +111,8 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
       setPlacingOrder(true);
       setErrorMsg(null);
 
-      if (!recipientName.trim() || !addressLine.trim() || !city.trim()) {
+      // item 14: street + number, city, state, postal code, country and phone are all required (DHL label)
+      if (!recipientName.trim() || !addressLine.trim() || !city.trim() || !state.trim() || !postalCode.trim() || !phone.trim()) {
         setErrorMsg(t("errors.address"));
         setPlacingOrder(false);
         return;
@@ -119,6 +126,8 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
       const customAddress: ShipSmartAddress = {
         name: recipientName.trim(),
         address: addressLine.trim(),
+        complement: complement.trim(),
+        phone: phone.trim(),
         city: city.trim(),
         state: state.trim(),
         postalCode: postalCode.trim(),
@@ -198,6 +207,8 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
                     onChange={() => {
                       setSelectedAddressId(a.id);
                       setAddressLine(a.line1);
+                      setComplement(a.line2 ?? "");
+                      if (a.phone) setPhone(a.phone);
                       setCity(a.city ?? "");
                       setState(a.state ?? "");
                       setPostalCode(a.postal_code ?? "");
@@ -206,7 +217,7 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
                     className="mt-0.5 accent-accent"
                   />
                   <div>
-                    <p className="font-semibold text-foreground">{a.line1}</p>
+                    <p className="font-semibold text-foreground">{a.line1}{a.line2 ? `, ${a.line2}` : ""}</p>
                     <p className="text-muted text-[11px]">{a.city}, {a.postal_code} • {toCountryCode(a.country) ?? a.country}</p>
                   </div>
                 </label>
@@ -223,6 +234,7 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
                   onChange={() => {
                     setSelectedAddressId("new");
                     setAddressLine("");
+                    setComplement("");
                     setCity("");
                     setState("");
                     setPostalCode("");
@@ -239,7 +251,7 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
           <div className="space-y-3 pt-2">
             <div>
               <label className="block text-[11px] uppercase tracking-wider text-muted font-medium mb-1">
-                {t("recipientName")}
+                {t("recipientName")} *
               </label>
               <input
                 type="text"
@@ -252,7 +264,7 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
 
             <div>
               <label className="block text-[11px] uppercase tracking-wider text-muted font-medium mb-1">
-                {t("addressLine")}
+                {t("addressLine")} *
               </label>
               <input
                 type="text"
@@ -263,10 +275,23 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
               />
             </div>
 
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-muted font-medium mb-1">
+                {t("complement")}
+              </label>
+              <input
+                type="text"
+                value={complement}
+                onChange={(e) => setComplement(e.target.value)}
+                placeholder={t("complementPlaceholder")}
+                className="w-full px-3 py-2 text-xs border border-border rounded focus:outline-none focus:border-accent bg-background"
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] uppercase tracking-wider text-muted font-medium mb-1">
-                  {t("city")}
+                  {t("city")} *
                 </label>
                 <input
                   type="text"
@@ -279,7 +304,7 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
 
               <div>
                 <label className="block text-[11px] uppercase tracking-wider text-muted font-medium mb-1">
-                  {t("state")}
+                  {t("state")} *
                 </label>
                 <input
                   type="text"
@@ -294,7 +319,7 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] uppercase tracking-wider text-muted font-medium mb-1">
-                  {t("postalCode")}
+                  {t("postalCode")} *
                 </label>
                 <input
                   type="text"
@@ -307,7 +332,7 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
 
               <div>
                 <label className="block text-[11px] uppercase tracking-wider text-muted font-medium mb-1">
-                  {t("country")}
+                  {t("country")} *
                 </label>
                 <CountrySelect
                   value={countryCode}
@@ -315,6 +340,20 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
                   className="w-full px-3 py-2 text-xs border border-border rounded focus:outline-none focus:border-accent bg-background"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-muted font-medium mb-1">
+                {t("phone")} *
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder={t("phonePlaceholder")}
+                autoComplete="tel"
+                className="w-full px-3 py-2 text-xs border border-border rounded focus:outline-none focus:border-accent bg-background"
+              />
             </div>
 
             {selectedAddressId === "new" && (
@@ -369,7 +408,7 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
                 <div className="flex-1 min-w-0">
                   <h4 className="font-serif text-sm font-medium text-foreground">{item.title}</h4>
                   <p className="text-[11px] text-muted">
-                    {t("colorLabel")} {item.color} • {t("sizeLabel")} {item.size} • {t("qtyLabel")} {item.qty}
+                    {t("colorLabel")} {item.color} • {t("sizeLabel")} {item.sizeLabel ?? item.size} • {t("qtyLabel")} {item.qty}
                   </p>
                 </div>
                 <div className="text-right font-semibold text-foreground">

@@ -63,7 +63,8 @@ export async function SiteChrome({
   return (
     <>
       <Header siteMode={siteMode} />
-      <main className="flex-1">{children}</main>
+      {/* item 13: room at the bottom on mobile so the WhatsApp button never covers the last lines */}
+      <main className="flex-1 pb-16 md:pb-0">{children}</main>
       <Footer siteMode={siteMode} signedIn={Boolean(customer)} content={content} />
       {cookie && (
         <CookieNotice

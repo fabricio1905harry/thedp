@@ -67,9 +67,12 @@ export default async function ProductPage({
       <WhatsAppContextSetter
         context={{ kind: "product", product: { name: product.title, code: product.reference ?? product.slug, url: productUrl } }}
       />
-      <ProductGallery images={product.images} crops={product.imageCrops} imageColors={product.imageColors} slug={product.slug} title={product.title} />
+      <div className="min-w-0">
+        <ProductGallery images={product.images} crops={product.imageCrops} imageColors={product.imageColors} slug={product.slug} title={product.title} />
+      </div>
 
-      <div>
+      {/* item 13: min-w-0 keeps the size grid inside the screen on mobile (it scrolls inside its own box) */}
+      <div className="min-w-0">
         <p className="text-[11px] uppercase tracking-[0.25em] text-muted">
           {brand && (
             <>

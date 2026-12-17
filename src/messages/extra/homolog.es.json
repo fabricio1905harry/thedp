@@ -10,7 +10,7 @@
     "errors": {
       "auth": "Inicia sesión nuevamente.",
       "empty": "Tu carrito está vacío.",
-      "address": "Completa el nombre del destinatario, la dirección y la ciudad.",
+      "address": "Completa el nombre del destinatario, calle y número, ciudad, estado/provincia, código postal y teléfono.",
       "country": "Elige el país de entrega.",
       "generic": "No pudimos completar tu pedido. Inténtalo de nuevo."
     },
