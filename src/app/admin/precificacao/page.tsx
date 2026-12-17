@@ -30,7 +30,7 @@ export default async function AdminPricingPage({ searchParams }: { searchParams:
     supabase.from("fx_rates").select("rate").eq("base", "BRL").eq("quote", "USD").order("fetched_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("fx_rates").select("rate").eq("base", "BRL").eq("quote", "EUR").order("fetched_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("products").select("category").not("category", "is", null).limit(5000),
-    supabase.from("category_pricing").select("category, margin_pct"),
+    supabase.from("category_pricing").select("*"),
   ]);
   const categories = [...new Set((cats ?? []).map((c) => c.category as string).filter(Boolean))].sort();
 
@@ -71,7 +71,7 @@ export default async function AdminPricingPage({ searchParams }: { searchParams:
         <p className="text-sm text-muted max-w-3xl">
           Regra da planilha “Tabela de preço — TDP EXP”. Todo produto recebe o preço automaticamente ao ser cadastrado (n8n/ingest só precisa
           enviar o custo da peça). Quando o custo do fornecedor muda o preço de venda NÃO muda sozinho (padrão do PDF): o produto vai para o Action
-          Center se a margem ficar abaixo da meta. A meta de margem é única: a margem desejada abaixo, por categoria ou por produto.
+          Center se a margem ficar abaixo da meta. A meta de margem do alerta é definida abaixo (global e por categoria); vazia, vale a própria margem desejada.
         </p>
       </div>
 
@@ -80,7 +80,9 @@ export default async function AdminPricingPage({ searchParams }: { searchParams:
       <CategoryMargins
         categories={categories}
         globalMargin={Number(rules.margin_pct)}
+        globalGoal={rules.margin_goal_pct === null || rules.margin_goal_pct === undefined ? null : Number(rules.margin_goal_pct)}
         values={Object.fromEntries((catMargins ?? []).map((c) => [c.category as string, c.margin_pct === null ? null : Number(c.margin_pct)]))}
+        goals={Object.fromEntries((catMargins ?? []).map((c) => [c.category as string, c.margin_goal_pct === null || c.margin_goal_pct === undefined ? null : Number(c.margin_goal_pct)]))}
       />
 
       <section className="space-y-3">

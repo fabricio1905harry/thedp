@@ -184,14 +184,15 @@ export async function setProductPricing(
   }
 }
 
-/** Margin per category (empty value removes the category rule). */
+/** Margin per category (empty value removes the category rule; the category's margin goal is kept). */
 export async function saveCategoryMargin(category: string, margin: number | null): Promise<{ error?: string }> {
   try {
     const staff = await requireStaff();
     const supabase = await createClient();
     if (margin === null || Number.isNaN(margin)) {
-      const { error } = await supabase.from("category_pricing").delete().eq("category", category);
+      const { error } = await supabase.from("category_pricing").update({ margin_pct: null, updated_at: new Date().toISOString(), updated_by: staff.id }).eq("category", category);
       if (error) return { error: error.message };
+      await supabase.from("category_pricing").delete().eq("category", category).is("margin_pct", null).is("margin_goal_pct", null);
     } else {
       const { error } = await supabase
         .from("category_pricing")
@@ -204,6 +205,38 @@ export async function saveCategoryMargin(category: string, margin: number | null
     for (let i = 0; i < list.length; i += 500) {
       const { error } = await supabase.rpc("recompute_product_prices", { p_ids: list.slice(i, i + 500) });
       if (error) return { error: error.message };
+    }
+    refresh();
+    return {};
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Falha ao salvar" };
+  }
+}
+
+/**
+ * Item 57: margin GOAL for the "Margem abaixo da meta" alert — global (pricing_rules) or per category.
+ * Empty = no separate goal (global → the pricing margin; category → the global goal). Saving re-checks the
+ * alert of every affected product (database trigger, migration 0108); prices do not change.
+ */
+export async function saveMarginGoal(category: string | null, goal: number | null): Promise<{ error?: string }> {
+  try {
+    const staff = await requireStaff();
+    const supabase = await createClient();
+    const value = goal === null || Number.isNaN(goal) ? null : num(goal, 0, 94);
+    const now = new Date().toISOString();
+    if (category === null) {
+      const { error } = await supabase.from("pricing_rules").update({ margin_goal_pct: value, updated_at: now, updated_by: staff.id }).eq("id", 1);
+      if (error) return { error: error.message.includes("margin_goal_pct") ? "Rode a migração 0108 no Supabase antes de salvar a meta." : error.message };
+    } else if (value === null) {
+      const { error } = await supabase.from("category_pricing").update({ margin_goal_pct: null, updated_at: now, updated_by: staff.id }).eq("category", category);
+      if (error) return { error: error.message };
+      await supabase.from("category_pricing").delete().eq("category", category).is("margin_pct", null).is("margin_goal_pct", null);
+    } else {
+      const { data: existing } = await supabase.from("category_pricing").select("category").eq("category", category).maybeSingle();
+      const { error } = existing
+        ? await supabase.from("category_pricing").update({ margin_goal_pct: value, updated_at: now, updated_by: staff.id }).eq("category", category)
+        : await supabase.from("category_pricing").insert({ category, margin_pct: null, margin_goal_pct: value, updated_at: now, updated_by: staff.id });
+      if (error) return { error: error.message.includes("margin_goal_pct") ? "Rode a migração 0108 no Supabase antes de salvar a meta." : error.message };
     }
     refresh();
     return {};
