@@ -3,7 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/server";
 import { applyLocks, type SyncableField } from "@/lib/product-sync";
 import { isApiBlocked } from "@/lib/app-target";
 import { timingSafeEqual } from "node:crypto";
-import { IMPORT_DEFAULT_STOCK, looksLikeComposition, sentenceCase } from "@/lib/import-normalize";
+import { buildTdpTitles, IMPORT_DEFAULT_STOCK, looksLikeComposition, sentenceCase } from "@/lib/import-normalize";
 
 /** Constant-time comparison of two keys (no early exit that would leak how much of the key matched). */
 function safeEqual(a: string, b: string): boolean {
@@ -155,6 +155,12 @@ export async function POST(request: Request) {
       composition ??= sourceValues.description.trim();
       delete sourceValues.description;
     }
+    // item 12: translated descriptions (EN/ES) sent by the import fill only empty fields — the TDP's edits win
+    const descTr: Record<string, string> = {};
+    for (const key of ["description_en", "description_es"] as const) {
+      const v = body[key];
+      if (typeof v === "string" && v.trim() && !looksLikeComposition(v)) descTr[key] = v.trim().slice(0, 5000);
+    }
     const originalPrice = toNumber(firstDefined(body, ["original_price", "valor", "price"]));
     if (originalPrice !== undefined) sourceValues.original_price = originalPrice;
     const markup = toNumber(body.markup);
@@ -210,8 +216,8 @@ export async function POST(request: Request) {
     // Which product is this? 1) same slug; 2) same supplier link (source_url / url). The supplier link is the
     // stable identity: a flow that generates a new slug on every run (e.g. "vestido-longo-<random uuid>") then
     // updates the product instead of trying to create it again. The existing product keeps its own slug.
-    const PRODUCT_COLS = "id, slug, images, locked_fields, source_snapshot, composition";
-    type ExistingProduct = { id: string; slug: string; images: unknown; locked_fields: string[] | null; source_snapshot: unknown; composition: string | null };
+    const PRODUCT_COLS = "id, slug, images, locked_fields, source_snapshot, composition, tdp_ref, description_en, description_es";
+    type ExistingProduct = { id: string; slug: string; images: unknown; locked_fields: string[] | null; source_snapshot: unknown; composition: string | null; tdp_ref?: string | null; description_en?: string | null; description_es?: string | null };
     let existing: ExistingProduct | null = null;
     {
       const { data } = await supabase.from("products").select(PRODUCT_COLS).eq("slug", slug).maybeSingle();
@@ -225,6 +231,9 @@ export async function POST(request: Request) {
         if (!byUrl.error) existing = ((byUrl.data ?? [])[0] as ExistingProduct | undefined) ?? null; // no `url` column: ignore
       }
     }
+
+    // item 42: an existing product already has its TDP code — standard titles go through the normal sync (locks apply)
+    if (rawTitle && existing?.tdp_ref) Object.assign(sourceValues, buildTdpTitles(rawTitle, existing.tdp_ref));
 
     const now = new Date().toISOString();
     const snapshot = {
@@ -254,6 +263,8 @@ export async function POST(request: Request) {
         ...(imageList.length > 0 ? { images: mergedImages } : {}),
         // a composition the TDP already filled in is never replaced
         ...(composition && !String(existing.composition ?? "").trim() ? { composition } : {}),
+        ...(descTr.description_en && !String(existing.description_en ?? "").trim() ? { description_en: descTr.description_en } : {}),
+        ...(descTr.description_es && !String(existing.description_es ?? "").trim() ? { description_es: descTr.description_es } : {}),
         ...urlFields,
         source_snapshot: snapshot,
         last_synced_at: now,
@@ -273,8 +284,23 @@ export async function POST(request: Request) {
         .limit(5);
       const brandId = (tdpBrand ?? []).sort((a, b) => Number(b.slug === "the-dressing-project") - Number(a.slug === "the-dressing-project"))[0]?.id ?? null;
 
+      // item 42: the category is filled in on import — the supplier's category when it matches a
+      // TDP category (PT/EN/ES name), otherwise "Vestidos" (NCM, weight and box come from it)
+      let category: string | null = null;
+      {
+        const { data: cats } = await supabase.from("category_shipping_defaults").select("category, name_en, name_es, active");
+        const list = (cats ?? []).filter((c) => c.active !== false);
+        const wanted = typeof body.category === "string" ? body.category.trim().toLowerCase() : "";
+        const hit = wanted
+          ? list.find((c) => [c.category, c.name_en, c.name_es].some((n) => (n ?? "").trim().toLowerCase() === wanted))
+          : undefined;
+        category = hit?.category ?? list.find((c) => c.category.trim().toLowerCase() === "vestidos")?.category ?? null;
+      }
+
       const newRow: Record<string, unknown> = {
         slug,
+        ...(category ? { category } : {}),
+        ...descTr,
         title: title || slug,
         ...sourceValues,
         ...(composition ? { composition } : {}),
@@ -319,6 +345,21 @@ export async function POST(request: Request) {
       query = v.color ? query.eq("color", v.color) : query.is("color", null);
       const { data } = await query.select("id");
       variantsUpdated += data?.length ?? 0;
+    }
+
+    // item 42: standard titles "Dress TDP + code" (with the detail: cape, bow, ruffles…) in PT/EN/ES,
+    // never the supplier's name. A title the TDP locked in the Admin is kept.
+    if (rawTitle) {
+      const { data: refRow } = await supabase.from("products").select("tdp_ref, locked_fields, title, title_en, title_es").eq("id", productId).maybeSingle();
+      if (refRow?.tdp_ref) {
+        const built = buildTdpTitles(rawTitle, refRow.tdp_ref);
+        const locked = new Set((refRow.locked_fields as string[] | null) ?? []);
+        const titlePatch: Record<string, string> = {};
+        for (const key of ["title", "title_en", "title_es"] as const) {
+          if (!locked.has(key) && refRow[key] !== built[key]) titlePatch[key] = built[key];
+        }
+        if (Object.keys(titlePatch).length > 0) await supabase.from("products").update(titlePatch).eq("id", productId);
+      }
     }
 
     const { data: product } = await supabase

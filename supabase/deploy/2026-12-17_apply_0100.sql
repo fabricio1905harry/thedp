@@ -54,7 +54,9 @@ as $$
         else
           case p_locale when 'pt' then '~ Alterado: ' when 'es' then '~ Modificado: ' else '~ Changed: ' end
       end)
-      || coalesce(nullif(i.product_title, ''), 'Item')
+      || coalesce(
+           nullif(case p_locale when 'en' then pr.title_en when 'es' then pr.title_es end, ''),
+           nullif(i.product_title, ''), 'Item')
       || coalesce(' · ' || nullif(i.color, ''), '')
       || coalesce(' · ' || nullif(i.size, ''), '')
       || case
@@ -69,6 +71,7 @@ as $$
            else ''
          end as line
     from order_items i
+    left join products pr on pr.id = i.product_id
     where i.order_id = p_order_id
       and (
         coalesce(i.added_by_tdp, false)

@@ -11,6 +11,7 @@ import { OrderPostPayBuyer } from "@/components/order-postpay-buyer";
 import { calculateShipmentPackages, pieceWeightKg } from "@/lib/dhl-packaging";
 import { bankFeeInCurrency, computeAmountDue, ORDER_CHARGE_COLUMNS } from "@/lib/payments";
 import { getSetting } from "@/lib/settings";
+import { localizedTitle } from "@/lib/product-title";
 import { BUYER_CANCELABLE_STATUSES, BUYER_RELEASED_STATUSES, BUYER_STATUS_KEYS } from "@/lib/order-status";
 import { AcceptAdjustedOrderButton, CancelOrderButton, ReturnRequestForm } from "@/components/order-buyer-actions";
 import { getColorResolver } from "@/lib/colors";
@@ -57,7 +58,7 @@ export default async function OrderConfirmationPage({
           .from("order_items")
           .select(`
             id, qty, unit_price, item_status, original_qty, original_unit_price, added_by_tdp, variant_id, product_id,
-            variants ( color, size, sku, products ( title, slug ) )
+            variants ( color, size, sku, products ( title, title_en, title_es, slug ) )
           `)
           .eq("order_id", id),
         supabase.from("shipments").select("*").eq("order_id", id).maybeSingle(),
@@ -328,7 +329,7 @@ export default async function OrderConfirmationPage({
             const product = Array.isArray(variant?.products) ? variant?.products[0] : variant?.products;
             return {
               id: item.id,
-              title: product?.title || t("order.defaultProductTitle"),
+              title: (product ? localizedTitle({ title: product.title, titleEn: product.title_en, titleEs: product.title_es }, locale) : "") || t("order.defaultProductTitle"),
               color: variant?.color ? colorNames.label(variant.color) : null,
               size: variant?.size ?? null,
               qty: item.qty,
@@ -447,7 +448,7 @@ export default async function OrderConfirmationPage({
               <div key={item.id} className={`py-3 flex items-center justify-between text-xs ${inactive ? "opacity-60" : ""}`}>
                 <div>
                   <h4 className={`font-serif text-sm font-medium text-foreground ${inactive ? "line-through" : ""}`}>
-                    {product?.title || t("order.defaultProductTitle")}
+                    {(product ? localizedTitle({ title: product.title, titleEn: product.title_en, titleEs: product.title_es }, locale) : "") || t("order.defaultProductTitle")}
                   </h4>
                   <p className="text-[11px] text-muted">
                     {t("checkout.colorLabel")} {colorNames.label(variant?.color)} • {t("order.sizeFullLabel")} {variant?.size} • {t("checkout.qtyLabel")} {item.qty}

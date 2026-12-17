@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { getCategoryLabeler } from "@/lib/product-language";
 import { headers } from "next/headers";
 import { Link } from "@/i18n/navigation";
 import { getProductDetail } from "@/lib/catalog";
@@ -44,6 +45,7 @@ export default async function ProductPage({
   const product = await getProductDetail(slug, approved, locale, sizeChart);
   if (!product) notFound();
   const brand = await getProductBrand(product.id);
+  const categoryLabel = await getCategoryLabeler(locale);
   const notifyRequested = customer && approved ? await getNotifyVariantIds(customer.id, product.id) : [];
 
   const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "";
@@ -75,7 +77,7 @@ export default async function ProductPage({
               {product.category ? " · " : ""}
             </>
           )}
-          {product.category}
+          {categoryLabel(product.category)}
         </p>
         <div className="mt-2 flex items-start justify-between gap-4">
           <h1 className="font-serif text-3xl sm:text-4xl">{product.title}</h1>

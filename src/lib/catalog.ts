@@ -4,6 +4,7 @@ import type { ProductPricing, Variant } from "@/lib/types";
 import { parseCrop, type ImageCrop } from "@/lib/image-crop";
 import { colorKey, getColorResolver } from "@/lib/colors";
 import { localizedTitle } from "@/lib/product-title";
+import { localizedComposition } from "@/lib/product-language";
 import { matchSize, toSizeInfo, type SizeChartRow, type SizeInfo } from "@/lib/size-format";
 
 export interface CatalogProduct {
@@ -231,13 +232,15 @@ export async function getProductDetail(
   const imageCrops = (imageRows ?? []).map((img) => parseCrop(img.crop));
   const imageColorKeys = (imageRows ?? []).map((img) => (img.color_key as string | null) ?? null);
   const primaryImage = images[0] ?? null;
+  // items 12/53: the EN/ES site never shows the Portuguese description (ES falls back to EN)
   const description =
-    (locale === "es" ? full?.description_es : locale === "en" ? full?.description_en : full?.description) ||
-    full?.description_en ||
-    full?.description ||
-    null;
+    (locale === "es"
+      ? full?.description_es || full?.description_en
+      : locale === "en"
+        ? full?.description_en
+        : full?.description || full?.description_en) || null;
   const reference = full?.tdp_ref || (full?.source_id ? `TDP${full.source_id}` : null);
-  const composition = full?.composition ?? null;
+  const composition = localizedComposition(full?.composition ?? null, locale);
   const originCountry = full?.origin_country ?? "BR";
 
   if (!approved) {

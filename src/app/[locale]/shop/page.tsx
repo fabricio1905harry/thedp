@@ -1,3 +1,6 @@
+import { getSizeChart } from "@/lib/catalog-extra";
+import { matchSize } from "@/lib/size-format";
+import { getCategoryLabeler } from "@/lib/product-language";
 import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getColorResolver } from "@/lib/colors";
@@ -37,9 +40,14 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const customer = await getCurrentCustomer();
   const approved = isApproved(customer);
   const catalog = await getShopCatalog(approved);
+  const categoryLabel = await getCategoryLabeler(locale);
 
   const categories = [...new Set(catalog.map((p) => p.category).filter(Boolean) as string[])].sort();
-  const sizes = [...new Set(catalog.flatMap((p) => p.sizes))].sort((a, b) => sizeRank(a) - sizeRank(b));
+  // item 48d: sizes without a size-chart match stay out of the filter (SIZE MAPPING REVIEW REQUIRED)
+  const sizeChart = await getSizeChart(locale);
+  const sizes = [...new Set(catalog.flatMap((p) => p.sizes))]
+    .filter((sz) => sizeChart.length === 0 || matchSize(sizeChart, sz) !== null)
+    .sort((a, b) => sizeRank(a) - sizeRank(b));
   // Filter uses the normalized TDP colors (named in the buyer's language); unmapped supplier colors are not listed.
   const colorResolver = await getColorResolver(locale);
   const presentColors = new Set(catalog.flatMap((p) => p.colors));
@@ -127,7 +135,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
                   <Link href={link({ category: undefined })} className={chip(!sp.category)}>{t("all")}</Link>
                   {categories.map((c) => (
                     <Link key={c} href={link({ category: c })} className={chip(sp.category?.toLowerCase() === c.toLowerCase())}>
-                      {c}
+                      {categoryLabel(c)}
                     </Link>
                   ))}
                 </Facet>
