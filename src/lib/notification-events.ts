@@ -63,6 +63,7 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
   { code: "wholesale_account_rejected", group: "Conta", label: "Cadastro recusado", description: "Enviada quando o cadastro é recusado. Só é enviada se este texto estiver aprovado; sem texto aprovado nenhum e-mail sai.", placeholders: ["buyer_name", "store_name", "note"], channels: ["email"] },
   { code: "order_request_received", group: "Pedido", label: "Order Request recebida", description: "Enviada quando o comprador envia o Order Request. {duties_line} = a frase \"impostos pagos na entrega (DAP)\" — fica vazia em pedido DDP.", placeholders: ["buyer_name", "store_name", "order_number", "order_link", "subtotal", "duties_line"], channels: ["email", "whatsapp"] },
   { code: "stock_confirmed", group: "Pedido", label: "Estoque confirmado / Confirmed Order pronto", description: "Enviada quando o pedido é liberado para pagamento. {freight} = frete DHL; {duties_line} = a frase \"impostos pagos na entrega (DAP)\" — fica vazia em pedido DDP.", placeholders: ["buyer_name", "store_name", "order_number", "order_link", "subtotal", "freight", "total", "hold_until", "duties_line"], channels: ["email", "whatsapp", "sms"] },
+  { code: "order_adjusted", group: "Pedido", label: "Pedido ajustado — precisa do aceite", description: "Enviada no lugar de \"Estoque confirmado\" quando a TDP retirou ou mudou alguma peça. {changes} = lista do que saiu/mudou; o pagamento só abre depois que o cliente aceita no pedido.", placeholders: ["buyer_name", "store_name", "order_number", "order_link", "changes", "original_subtotal", "subtotal", "freight", "total", "duties_line"], channels: ["email"] },
   { code: "payment_window_expiring", group: "Pedido", label: "Janela de pagamento expirando (lembrete)", description: "Lembrete algumas horas antes de a reserva de estoque expirar (horas configuráveis).", placeholders: ["buyer_name", "order_number", "order_link", "hold_until"], channels: ["email", "whatsapp", "sms"] },
   { code: "payment_window_expired", group: "Pedido", label: "Janela de pagamento expirada", description: "Enviada quando o prazo de pagamento vence e o estoque é liberado.", placeholders: ["buyer_name", "order_number", "order_link"], channels: ["email", "whatsapp"] },
   { code: "payment_received", group: "Pagamento", label: "Pagamento recebido", description: "Enviada quando um pagamento (integral ou saldo) é confirmado.", placeholders: ["buyer_name", "order_number", "order_link", "amount"], channels: ["email", "whatsapp", "sms"] },
@@ -154,6 +155,14 @@ export const EMAIL_DRAFTS: Record<string, DraftSet> = {
       ["Stock for order {order_number} is confirmed. Merchandise: {subtotal} · DHL freight: {freight} · Total: {total}. Your pieces are held until {hold_until}.", "{duties_line}", "Review my order: {order_link}"],
       ["El stock del pedido {order_number} está confirmado. Mercancía: {subtotal} · Flete DHL: {freight} · Total: {total}. Tus piezas están reservadas hasta {hold_until}.", "{duties_line}", "Revisar mi pedido: {order_link}"],
       ["O estoque do pedido {order_number} foi confirmado. Mercadoria: {subtotal} · Frete DHL: {freight} · Total: {total}. Suas peças estão reservadas até {hold_until}.", "{duties_line}", "Revisar meu pedido: {order_link}"],
+    ]
+  ),
+  order_adjusted: email(
+    ["Your order was adjusted — please review and accept ({order_number})", "Tu pedido fue ajustado — revisa y acepta ({order_number})", "Seu pedido foi ajustado — revise e aceite ({order_number})"],
+    [
+      ["We checked availability with the supplier for order {order_number} and some items changed:", "{changes}", "Original request: {original_subtotal} · Confirmed merchandise: {subtotal} · DHL freight: {freight} · New total: {total}.", "{duties_line}", "Nothing is charged until you accept the adjusted order. Your original request stays saved in the order.", "Review and accept: {order_link}"],
+      ["Verificamos la disponibilidad con el proveedor del pedido {order_number} y algunos artículos cambiaron:", "{changes}", "Pedido original: {original_subtotal} · Mercancía confirmada: {subtotal} · Flete DHL: {freight} · Nuevo total: {total}.", "{duties_line}", "No se cobra nada hasta que aceptes el pedido ajustado. Tu pedido original queda guardado en el pedido.", "Revisar y aceptar: {order_link}"],
+      ["Conferimos a disponibilidade com o fornecedor do pedido {order_number} e alguns itens mudaram:", "{changes}", "Pedido original: {original_subtotal} · Mercadoria confirmada: {subtotal} · Frete DHL: {freight} · Novo total: {total}.", "{duties_line}", "Nada é cobrado antes do seu aceite do pedido ajustado. O pedido original continua guardado no pedido.", "Revisar e aceitar: {order_link}"],
     ]
   ),
   payment_window_expiring: email(
@@ -427,6 +436,8 @@ export function buildTemplateVars(payload: Record<string, unknown>, locale: Noti
     note: String(payload.note ?? ""),
     account_link: `${origin}/${locale}/minha-conta`,
     reset_link: String(payload.reset_link ?? ""),
+    changes: String(payload.changes ?? ""),
+    original_subtotal: fmtMoney(payload.original_subtotal, currency, locale),
   };
   return vars;
 }
@@ -468,5 +479,7 @@ export function samplePayload(): Record<string, unknown> {
     store_name: "Maria Boutique",
     subtotal: 3900,
     freight: 280,
+    original_subtotal: 4300,
+    changes: "− Removed: Bow Dress TDP0042 · Red · S × 2\n~ Changed: Cape Dress TDP0017 · Black · M × 4 → 3",
   };
 }

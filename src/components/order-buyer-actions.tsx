@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { cancelOrderRequest, requestOrderReturn, type BuyerActionResult } from "@/app/[locale]/pedidos/[id]/actions";
+import { acceptAdjustedOrder, cancelOrderRequest, requestOrderReturn, type BuyerActionResult } from "@/app/[locale]/pedidos/[id]/actions";
 
 /** Buyer cancels an Order Request (only offered while it is cancelable). Two-step to avoid accidents. */
 export function CancelOrderButton({ orderId, compact = false }: { orderId: string; compact?: boolean }) {
@@ -117,5 +117,48 @@ export function ReturnRequestForm({ orderId }: { orderId: string }) {
         {pending ? t("sending") : t("returnSubmit")}
       </button>
     </form>
+  );
+}
+
+/** Item 48c: buyer accepts the adjusted order; payment opens right after. */
+export function AcceptAdjustedOrderButton({ orderId }: { orderId: string }) {
+  const t = useTranslations("orderActions");
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  function accept() {
+    setError(null);
+    startTransition(async () => {
+      const res: BuyerActionResult = await acceptAdjustedOrder(orderId);
+      if (res.error) {
+        setError(t(`errors.${res.error}`));
+        return;
+      }
+      setDone(true);
+      router.refresh();
+    });
+  }
+
+  if (done) {
+    return (
+      <p role="status" className="text-sm font-semibold">
+        {t("adjustedAccepted")}
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={accept}
+        disabled={pending}
+        className="bg-foreground text-background px-6 py-3 text-[11px] uppercase tracking-[0.2em] font-semibold disabled:opacity-60"
+      >
+        {pending ? "…" : t("acceptAdjusted")}
+      </button>
+      {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+    </div>
   );
 }

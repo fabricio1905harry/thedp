@@ -299,7 +299,10 @@ export async function getProductDetail(
     const hex = resolver.hex(raw);
     if (hex) colorHex[label] = hex;
   }
-  const sizes = priced?.sizes ?? [];
+  // item 48d: a size the chart cannot map is "SIZE MAPPING REVIEW REQUIRED" (Admin › Tamanhos)
+  // and stays hidden from buyers until someone maps it
+  const sizeMapped = (sz: string | null | undefined) => !sz || sizeChart.length === 0 || matchSize(sizeChart, sz) !== null;
+  const sizes = (priced?.sizes ?? []).filter((sz) => sizeMapped(sz));
   const sizeInfo: Record<string, SizeInfo> = {};
   for (const sz of sizes) {
     const row = matchSize(sizeChart, sz);
@@ -326,7 +329,7 @@ export async function getProductDetail(
     colors: (priced?.colors ?? []).map((c) => labelByRaw.get(c) ?? c),
     colorHex,
     sizeInfo,
-    variants: (variantRows ?? []).filter((v) => visibleIn(v.visible_ops, operation)).map((v) => ({
+    variants: (variantRows ?? []).filter((v) => visibleIn(v.visible_ops, operation) && sizeMapped(v.size as string | null)).map((v) => ({
       id: v.id,
       size: v.size,
       sizeBr: v.size_br,

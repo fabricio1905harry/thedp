@@ -413,6 +413,9 @@ async function reopenOrderForEditingImpl(orderId: string) {
       stock_hold_type: null,
       stock_hold_until: null,
       payment_window_expired_at: null,
+      // item 48c: a re-confirmed order is compared again and needs a new acceptance
+      adjustment_required: false,
+      adjustment_accepted_at: null,
     })
     .eq("id", orderId);
   if (error) throw new Error(error.message);

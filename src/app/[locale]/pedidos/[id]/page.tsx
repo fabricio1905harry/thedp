@@ -12,7 +12,7 @@ import { calculateShipmentPackages, pieceWeightKg } from "@/lib/dhl-packaging";
 import { bankFeeInCurrency, computeAmountDue, ORDER_CHARGE_COLUMNS } from "@/lib/payments";
 import { getSetting } from "@/lib/settings";
 import { BUYER_CANCELABLE_STATUSES, BUYER_RELEASED_STATUSES, BUYER_STATUS_KEYS } from "@/lib/order-status";
-import { CancelOrderButton, ReturnRequestForm } from "@/components/order-buyer-actions";
+import { AcceptAdjustedOrderButton, CancelOrderButton, ReturnRequestForm } from "@/components/order-buyer-actions";
 import { getColorResolver } from "@/lib/colors";
 import type { Currency } from "@/lib/types";
 import { OriginalVsConfirmed } from "@/components/original-vs-confirmed";
@@ -184,6 +184,14 @@ export default async function OrderConfirmationPage({
       )}
 
       {paymentFlag === "canceled" && <PaymentCanceledLogger orderId={order.id} />}
+
+      {order.status === "confirmed_awaiting_payment" && order.adjustment_required && !order.adjustment_accepted_at && (
+        <div className="border border-foreground p-6 space-y-3">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.3em]">{t("orderActions.adjustedTitle")}</h2>
+          <p className="text-sm text-muted leading-relaxed">{t("orderActions.adjustedText")}</p>
+          <AcceptAdjustedOrderButton orderId={order.id} />
+        </div>
+      )}
 
       {due && order.status === "confirmed_awaiting_payment" && (
         <DeliveryModeChoice orderId={order.id} current={order.payment_mode === "reserve" ? "reserve" : "standard"} minDate={new Date(requestedAt + 86_400_000).toISOString().slice(0, 10)} />
@@ -396,6 +404,11 @@ export default async function OrderConfirmationPage({
                 <span className="text-muted">+</span>
                 <span className="font-medium">{formatCurrency(Number(order.other_charges_amount), order.currency)}</span>
               </div>
+            )}
+            {Number(order.prior_shortfall_amount ?? 0) > 0 && (
+              <p className="text-[11px] text-muted">
+                {t("orderActions.priorShortfall", { amount: formatCurrency(Number(order.prior_shortfall_amount), order.currency) })}
+              </p>
             )}
             <div className="flex justify-between pt-2 border-t border-border font-serif text-base font-semibold text-foreground">
               <span>

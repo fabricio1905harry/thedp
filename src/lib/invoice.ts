@@ -4,6 +4,7 @@ import { PdfDocument, wrapText, type PdfImage } from "@/lib/pdf-writer";
 import { countryName } from "@/lib/countries";
 import { matchSize, type SizeChartRow } from "@/lib/size-format";
 import { INVOICE_LOGO } from "@/lib/invoice-logo";
+import { bankFeeInCurrency } from "@/lib/payments";
 
 /**
  * Commercial invoice: data snapshot → PDF → private bucket `shipment-docs`.
@@ -110,7 +111,7 @@ export interface InvoiceData {
   /** every charge of the order, itemised (kept in the snapshot) */
   charges: { label: string; amount: number }[];
   /** the three cost lines of the invoice model */
-  costs: { insurance: number; freight: number; other: number };
+  costs: { insurance: number; freight: number; other: number; bankFee?: number };
   merchandise: number;
   total: number;
   totalNetKg: number;
@@ -212,12 +213,35 @@ async function buildInvoiceData(orderId: string, number: string, issuedAt: strin
   const amountOf = (key: string) => Number(order[key] ?? 0);
   const charges = CHARGE_LABELS.map(([key, label]) => ({ label, amount: amountOf(key) })).filter((c) => c.amount > 0);
   // the model has three cost lines: insurance, freight (carrier charges) and everything else
-  const costs = {
+  const costs: InvoiceData["costs"] = {
     insurance: round2(amountOf("insurance_amount")),
     freight: round2(amountOf("freight_amount") + amountOf("fuel_surcharge_amount") + amountOf("demand_surcharge_amount") + amountOf("other_dhl_amount")),
     other: round2(amountOf("export_declaration_amount") + amountOf("duties_taxes_amount") + amountOf("other_charges_amount")),
   };
-  const total = round2(merchandise + costs.insurance + costs.freight + costs.other);
+  // item 48a: the bank processing fee (one per SWIFT transfer) is its own line, as on the confirmed order
+  const { data: payRows } = await supabase
+    .from("payments")
+    .select("bank_fee_amount, status")
+    .eq("order_id", orderId)
+    .not("status", "in", "(rejected,canceled,refunded)");
+  let bankFee = round2((payRows ?? []).reduce((s, p) => s + Number(p.bank_fee_amount ?? 0), 0));
+  if (bankFee === 0 && (payRows ?? []).length === 0) {
+    try {
+      const { data: feeRow } = await supabase.from("app_settings").select("value").eq("key", "bank_processing_fee_brl").maybeSingle();
+      const feeBrl = Number(feeRow?.value ?? 0);
+      if (feeBrl > 0) {
+        const { data: rate } = await supabase.rpc("latest_brl_rate", { cur: order.currency });
+        bankFee = bankFeeInCurrency(feeBrl, rate ? Number(rate) : null, order.currency);
+      }
+    } catch {
+      bankFee = 0;
+    }
+  }
+  if (bankFee > 0) {
+    costs.bankFee = bankFee;
+    charges.push({ label: "Bank processing fee", amount: bankFee });
+  }
+  const total = round2(merchandise + costs.insurance + costs.freight + costs.other + bankFee);
   const totalNetKg = round2(lines.reduce((s, l) => s + (l.netKg ?? 0) * l.qty, 0));
   const totalGrossKg = round2(lines.reduce((s, l) => s + (l.grossKg ?? 0) * l.qty, 0));
 
@@ -444,6 +468,7 @@ export function renderInvoicePdf(d: InvoiceData): Uint8Array {
     ["Insurance Cost:", d.costs.insurance, false],
     ["Freight Cost:", d.costs.freight, false],
     ["Other Costs:", d.costs.other, false],
+    ...((d.costs.bankFee ?? 0) > 0 ? [["Bank processing fee:", d.costs.bankFee ?? 0, false] as [string, number, boolean]] : []),
     ["TOTAL INVOICE VALUE:", d.total, true],
   ];
   const CH = 12;

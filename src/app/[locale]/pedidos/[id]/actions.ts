@@ -179,6 +179,62 @@ export async function cancelOrderRequest(orderId: string, reason?: string): Prom
 }
 
 /**
+ * Item 48c: the buyer accepts the adjusted order (items removed/changed by
+ * TDP after the availability check). Only then is payment released.
+ */
+export async function acceptAdjustedOrder(orderId: string): Promise<BuyerActionResult> {
+  try {
+    const customer = await getCurrentCustomer();
+    if (!customer) return { error: "auth" };
+    const supabase = createServiceRoleClient();
+    const { data: order } = await supabase
+      .from("orders")
+      .select("id, order_number, status, adjustment_required, adjustment_accepted_at, stock_hold_type")
+      .eq("id", orderId)
+      .eq("customer_id", customer.id)
+      .maybeSingle();
+    if (!order) return { error: "notFound" };
+    if (order.status !== "confirmed_awaiting_payment" || !order.adjustment_required || order.adjustment_accepted_at) {
+      return { error: "notCancelable" };
+    }
+    const now = new Date().toISOString();
+    const { data: updated, error } = await supabase
+      .from("orders")
+      .update({
+        adjustment_accepted_at: now,
+        payment_released_at: order.stock_hold_type === "cannot_reserve" ? null : now,
+      })
+      .eq("id", orderId)
+      .is("adjustment_accepted_at", null)
+      .select("id");
+    if (error || !updated || updated.length === 0) return { error: "failed" };
+
+    await supabase.from("order_events").insert({
+      order_id: orderId,
+      actor_id: customer.id,
+      event_type: "adjustment_accepted",
+      summary: "Comprador aceitou o pedido ajustado",
+    });
+    const origin = siteOrigin();
+    flushEmailSoon();
+    await queueTeamNotice("internal_new_contact", {
+      subject: "Pedido ajustado aceito pelo comprador",
+      sender: customer.email,
+      email: customer.email,
+      order_number: order.order_number,
+      message: `O comprador aceitou o pedido ajustado ${order.order_number ?? ""}. O pagamento está liberado.`,
+      admin_url: origin ? `${origin}/admin/pedidos/${orderId}` : "",
+    });
+
+    revalidatePath("/[locale]/pedidos/[id]", "page");
+    revalidatePath("/admin/pedidos");
+    return { ok: true };
+  } catch {
+    return { error: "failed" };
+  }
+}
+
+/**
  * Return / after-sale request: becomes a contact message (subject "return")
  * that references the order, so it shows in Admin → Contatos and in the
  * Action Center (contact_message feeder).

@@ -110,6 +110,9 @@ export interface DutiesRuleInfo {
 
 export interface OrderSummary {
   duties_mode?: string | null;
+  adjustment_required?: boolean | null;
+  prior_shortfall_amount?: number | null;
+  adjustment_accepted_at?: string | null;
   communication_locale?: string | null;
   buyer_locale?: string | null;
   id: string;
@@ -329,6 +332,18 @@ function ItemsTable({
         )}
         {" "}· Total com frete e impostos: <strong>{money(order.total, order.currency)}</strong>
       </p>
+      {Number(order.prior_shortfall_amount ?? 0) > 0 && (
+        <p className="text-xs mt-2 text-amber-700">
+          Outras cobranças incluem {money(Number(order.prior_shortfall_amount), order.currency)} de diferença SHA/BEN de uma transferência anterior do cliente (somada automaticamente).
+        </p>
+      )}
+      {order.adjustment_required && (
+        <p className={`text-xs mt-2 font-medium ${order.adjustment_accepted_at ? "text-emerald-700" : "text-amber-700"}`}>
+          {order.adjustment_accepted_at
+            ? `Pedido ajustado aceito pelo comprador em ${new Date(order.adjustment_accepted_at).toLocaleString("pt-BR")}.`
+            : "Pedido ajustado: aguardando o aceite do comprador. O pagamento só abre depois do aceite (e-mail \"Pedido ajustado\" enviado)."}
+        </p>
+      )}
 
       {editable && <AddItemForm order={order} items={items} pending={pending} run={run} />}
     </div>

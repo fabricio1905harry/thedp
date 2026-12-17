@@ -51,6 +51,11 @@
     }
   },
   "orderActions": {
+    "priorShortfall": "Includes {amount}: the difference not received on your previous transfer (SHA/BEN fees).",
+    "acceptAdjusted": "Accept adjusted order",
+    "adjustedAccepted": "Thank you. The adjusted order is accepted and payment is open below.",
+    "adjustedTitle": "Your order was adjusted",
+    "adjustedText": "After checking availability with the supplier, some items changed (see the comparison below). Nothing is charged until you accept the adjusted order. Your original request stays saved.",
     "cancelCta": "Cancel order request",
     "cancelConfirmTitle": "Cancel this order request?",
     "cancelConfirmText": "Nothing has been paid yet. Once canceled, the request cannot be reopened — you can place a new one.",

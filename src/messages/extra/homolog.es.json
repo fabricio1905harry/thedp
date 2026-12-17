@@ -51,6 +51,11 @@
     }
   },
   "orderActions": {
+    "priorShortfall": "Incluye {amount}: la diferencia no recibida en tu transferencia anterior (gastos SHA/BEN).",
+    "acceptAdjusted": "Aceptar pedido ajustado",
+    "adjustedAccepted": "Gracias. El pedido ajustado fue aceptado y el pago está abierto abajo.",
+    "adjustedTitle": "Tu pedido fue ajustado",
+    "adjustedText": "Después de verificar la disponibilidad con el proveedor, algunos artículos cambiaron (ver la comparación abajo). No se cobra nada hasta que aceptes el pedido ajustado. Tu pedido original queda guardado.",
     "cancelCta": "Cancelar solicitud de pedido",
     "cancelConfirmTitle": "¿Cancelar esta solicitud de pedido?",
     "cancelConfirmText": "Aún no se ha pagado nada. Una vez cancelada, la solicitud no se puede reabrir — puedes enviar una nueva.",

@@ -52,10 +52,13 @@ export function cmToIn(cm: string): string {
  * Buyer label (PDF pp. 44/55): letter / US size with the Brazilian size in
  * parentheses, in every language and currency.
  *   en / es:  M / US 6 (BR 40)      pt:  M / BR 40 (US 6)
+ * A letter size from the supplier ("M", "P") shows as "M / US 6" (no BR number).
  * The EU size is not shown: the PDF does not use it.
  */
 export function formatSize(raw: string, info: SizeInfo | undefined, locale: string): string {
   if (!info) return raw;
+  // item 48d: a supplier that sizes by letter (P, M, G…) maps straight to the letter — no invented BR number
+  if (!/\d/.test(raw) && info.letter) return info.us ? `${info.letter} / US ${info.us}` : info.letter;
   const head = info.letter || (norm(raw) === norm(info.br) ? "" : raw);
   const join = (rest: string) => (head ? `${head} / ${rest}` : rest);
   if (locale === "pt") return join(info.us ? `BR ${info.br} (US ${info.us})` : `BR ${info.br}`);
