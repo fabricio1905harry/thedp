@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { deleteSupplier, saveSupplier, type SupplierInput } from "@/app/admin/automacao/actions";
+import { deleteSupplier, saveSupplier, syncSupplierNow, type SupplierInput } from "@/app/admin/automacao/actions";
 
 export interface SupplierRow {
   id: string;
@@ -78,7 +78,8 @@ export function SuppliersAdmin({ rows, urlAvailable }: { rows: SupplierRow[]; ur
                 <td className="py-2 pr-4">{STATUS_LABEL[r.status] ?? r.status}</td>
                 <td className="py-2 pr-4">{r.included_in_contract ? "Sim" : "Não"}</td>
                 <td className="py-2 pr-4">{holdLabel(r.stock_hold_hours)}</td>
-                <td className="py-2 text-right">
+                <td className="py-2 text-right whitespace-nowrap">
+                  <SyncNowButton id={r.id} />
                   <button type="button" onClick={() => setEditing(r.id)} className="text-xs underline">
                     Editar
                   </button>
@@ -89,6 +90,32 @@ export function SuppliersAdmin({ rows, urlAvailable }: { rows: SupplierRow[]; ur
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Item 2: asks n8n to run this supplier's import now (webhook N8N_SYNC_WEBHOOK_URL). */
+function SyncNowButton({ id }: { id: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
+  return (
+    <span className="inline-flex flex-col items-end mr-3 align-top">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const res = await syncSupplierNow(id);
+            setMsg(res.error ? { error: true, text: res.error } : { error: false, text: "Solicitado — acompanhe em Sincronizações." });
+            router.refresh();
+          })
+        }
+        className="border border-border px-2 py-1 text-xs disabled:opacity-40"
+      >
+        {pending ? "Chamando o n8n…" : "Sincronizar agora"}
+      </button>
+      {msg && <span className={`text-[11px] max-w-xs whitespace-normal text-right ${msg.error ? "text-red-700" : "text-muted"}`}>{msg.text}</span>}
+    </span>
   );
 }
 

@@ -89,3 +89,47 @@ export async function deleteSupplier(id: string): Promise<Result> {
   refresh();
   return { ok: true };
 }
+
+/**
+ * Item 2: "Sincronizar agora" — asks n8n to run the supplier's import right away.
+ * Calls the webhook in N8N_SYNC_WEBHOOK_URL (Vercel env of the Admin project) with
+ * { connector_id, supplier_name, mode: "full" }; when N8N_SYNC_WEBHOOK_SECRET is set it goes in `x-api-key`.
+ * The products then arrive through /api/ingest/product and the run shows up in "Sincronizações".
+ */
+export async function syncSupplierNow(id: string): Promise<Result> {
+  const g = await guardStaff();
+  if (!g.staff) return { error: g.error };
+  const url = process.env.N8N_SYNC_WEBHOOK_URL?.trim();
+  if (!url) {
+    return { error: "Webhook do n8n não configurado: cadastre N8N_SYNC_WEBHOOK_URL nas variáveis do projeto Admin na Vercel (URL do Webhook do fluxo de importação)." };
+  }
+  const supabase = await createClient();
+  const { data: supplier } = await supabase.from("connectors").select("id, supplier_name").eq("id", id).maybeSingle();
+  if (!supplier) return { error: "Fornecedor não encontrado." };
+  try {
+    const secret = process.env.N8N_SYNC_WEBHOOK_SECRET?.trim();
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(secret ? { "x-api-key": secret } : {}) },
+      body: JSON.stringify({ connector_id: supplier.id, supplier_name: supplier.supplier_name, mode: "full", requested_at: new Date().toISOString() }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return { error: `O n8n respondeu ${res.status}. Verifique se o fluxo está ativo.` };
+  } catch (e) {
+    return { error: `Não foi possível chamar o n8n: ${e instanceof Error ? e.message : "erro de rede"}.` };
+  }
+  try {
+    await supabase.rpc("log_system_event", {
+      p_level: "info",
+      p_type: "sync_requested",
+      p_message: `Sincronização solicitada no Admin: ${supplier.supplier_name}`,
+      p_reference_type: "connector",
+      p_reference_id: supplier.id,
+      p_metadata: { by: g.staff.id },
+    });
+  } catch {
+    // informational only
+  }
+  refresh();
+  return { ok: true };
+}

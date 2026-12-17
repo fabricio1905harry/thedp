@@ -96,6 +96,30 @@ function parseVariantStock(input: unknown): SourceVariantStock[] {
  */
 export async function POST(request: Request) {
   if (isApiBlocked("/api/ingest")) return new NextResponse("Not found", { status: 404 });
+  // item 2: every call is counted in the supplier's sync run (Admin › Automação → Sincronizações)
+  let syncConnector: string | null = null;
+  let syncRef: string | null = null;
+  let syncFinish = false;
+  let syncTracked = false;
+  const track = async (outcome: "created" | "updated" | "protected" | "failed", error?: string) => {
+    if (syncTracked) return;
+    syncTracked = true;
+    try {
+      await createServiceRoleClient().rpc("sync_run_touch", {
+        p_connector: syncConnector,
+        p_outcome: outcome,
+        p_error: error ?? null,
+        p_ref: syncRef,
+        p_finish: syncFinish,
+      });
+    } catch {
+      // the log never blocks the import (e.g. before migration 0110)
+    }
+  };
+  const fail = async (message: string, status: number) => {
+    await track("failed", message);
+    return NextResponse.json({ error: message }, { status });
+  };
   try {
     const authHeader = request.headers.get("authorization");
     const apiKey = request.headers.get("x-api-key");
@@ -128,6 +152,8 @@ export async function POST(request: Request) {
       rawBody.body ??
       rawBody) as Record<string, unknown>;
 
+    syncFinish = body.sync_finished === true || body.sync_finished === "true";
+    syncRef = typeof body.slug === "string" ? body.slug : typeof body.title === "string" ? body.title.slice(0, 120) : null;
     const rawTitle = typeof body.title === "string" ? body.title : undefined;
     // P42: titles arrive as "VESTIDO CAPA"; the catalog uses sentence case
     const title = rawTitle !== undefined ? sentenceCase(rawTitle) : undefined;
@@ -135,7 +161,7 @@ export async function POST(request: Request) {
       (typeof body.slug === "string" && body.slug) ||
       rawTitle?.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     if (!slug) {
-      return NextResponse.json({ error: "Product slug or title is required" }, { status: 400 });
+      return fail("Product slug or title is required", 400);
     }
 
     const supabase = createServiceRoleClient();
@@ -198,6 +224,7 @@ export async function POST(request: Request) {
         connectorIdsToLink.push(c.id);
       }
     }
+    syncConnector = primaryConnectorId;
 
 
     // Product page at the supplier (n8n: source_url = $('Split Out').item.json.links). Kept in source_url and
@@ -216,8 +243,8 @@ export async function POST(request: Request) {
     // Which product is this? 1) same slug; 2) same supplier link (source_url / url). The supplier link is the
     // stable identity: a flow that generates a new slug on every run (e.g. "vestido-longo-<random uuid>") then
     // updates the product instead of trying to create it again. The existing product keeps its own slug.
-    const PRODUCT_COLS = "id, slug, images, locked_fields, source_snapshot, composition, tdp_ref, description_en, description_es";
-    type ExistingProduct = { id: string; slug: string; images: unknown; locked_fields: string[] | null; source_snapshot: unknown; composition: string | null; tdp_ref?: string | null; description_en?: string | null; description_es?: string | null };
+    const PRODUCT_COLS = "id, slug, status, images, locked_fields, source_snapshot, composition, tdp_ref, description_en, description_es";
+    type ExistingProduct = { id: string; slug: string; status?: string | null; images: unknown; locked_fields: string[] | null; source_snapshot: unknown; composition: string | null; tdp_ref?: string | null; description_en?: string | null; description_es?: string | null };
     let existing: ExistingProduct | null = null;
     {
       const { data } = await supabase.from("products").select(PRODUCT_COLS).eq("slug", slug).maybeSingle();
@@ -233,7 +260,10 @@ export async function POST(request: Request) {
     }
 
     // item 42: an existing product already has its TDP code — standard titles go through the normal sync (locks apply)
-    if (rawTitle && existing?.tdp_ref) Object.assign(sourceValues, buildTdpTitles(rawTitle, existing.tdp_ref));
+    // item 2: an APPROVED (published) product is not overwritten by the supplier sync — only its cost (so the
+    // margin alert can fire), stock per variant and new photos (pending review) come in; the rest stays as approved.
+    const isApproved = existing?.status === "published";
+    if (rawTitle && existing?.tdp_ref && !isApproved) Object.assign(sourceValues, buildTdpTitles(rawTitle, existing.tdp_ref));
 
     const now = new Date().toISOString();
     const snapshot = {
@@ -248,7 +278,11 @@ export async function POST(request: Request) {
     let skippedLockedFields: string[] = [];
 
     if (existing) {
-      const locked = (existing.locked_fields as string[] | null) ?? [];
+      const APPROVED_SYNC_FIELDS = new Set(["original_price", "markup"]);
+      const locked = [
+        ...((existing.locked_fields as string[] | null) ?? []),
+        ...(isApproved ? Object.keys(sourceValues).filter((f) => !APPROVED_SYNC_FIELDS.has(f)) : []),
+      ];
       const writable = applyLocks(sourceValues, locked);
       skippedLockedFields = Object.keys(sourceValues).filter((f) => !(f in writable));
 
@@ -262,17 +296,17 @@ export async function POST(request: Request) {
         ...(primaryConnectorId ? { connector_id: primaryConnectorId } : {}),
         ...(imageList.length > 0 ? { images: mergedImages } : {}),
         // a composition the TDP already filled in is never replaced
-        ...(composition && !String(existing.composition ?? "").trim() ? { composition } : {}),
-        ...(descTr.description_en && !String(existing.description_en ?? "").trim() ? { description_en: descTr.description_en } : {}),
-        ...(descTr.description_es && !String(existing.description_es ?? "").trim() ? { description_es: descTr.description_es } : {}),
-        ...urlFields,
+        ...(!isApproved && composition && !String(existing.composition ?? "").trim() ? { composition } : {}),
+        ...(!isApproved && descTr.description_en && !String(existing.description_en ?? "").trim() ? { description_en: descTr.description_en } : {}),
+        ...(!isApproved && descTr.description_es && !String(existing.description_es ?? "").trim() ? { description_es: descTr.description_es } : {}),
+        ...(isApproved ? {} : urlFields),
         source_snapshot: snapshot,
         last_synced_at: now,
         updated_at: now,
       };
       let { error } = await supabase.from("products").update(patch).eq("id", existing.id);
       if (error && missingUrlColumn(error.message)) ({ error } = await supabase.from("products").update(withoutUrl(patch)).eq("id", existing.id));
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) return fail(error.message, 500);
       productId = existing.id;
     } else {
       // P45: imported products belong to the brand "The Dressing Project"
@@ -322,7 +356,7 @@ export async function POST(request: Request) {
       if (insert.error && missingUrlColumn(insert.error.message)) insert = await supabase.from("products").insert(withoutUrl(newRow)).select("id").single();
       const { data: created, error } = insert;
       if (error || !created) {
-        return NextResponse.json({ error: error?.message ?? "Insert failed" }, { status: 500 });
+        return fail(error?.message ?? "Insert failed", 500);
       }
       productId = created.id;
     }
@@ -349,7 +383,7 @@ export async function POST(request: Request) {
 
     // item 42: standard titles "Dress TDP + code" (with the detail: cape, bow, ruffles…) in PT/EN/ES,
     // never the supplier's name. A title the TDP locked in the Admin is kept.
-    if (rawTitle) {
+    if (rawTitle && !isApproved) {
       const { data: refRow } = await supabase.from("products").select("tdp_ref, locked_fields, title, title_en, title_es").eq("id", productId).maybeSingle();
       if (refRow?.tdp_ref) {
         const built = buildTdpTitles(rawTitle, refRow.tdp_ref);
@@ -374,9 +408,11 @@ export async function POST(request: Request) {
       .eq("product_id", productId)
       .eq("review_status", "pending_review");
 
+    await track(!existing ? "created" : isApproved ? "protected" : "updated");
     return NextResponse.json({
       success: true,
       created: !existing,
+      approvedProtected: isApproved,
       product,
       linkedConnectors: connectorIdsToLink,
       skippedLockedFields,
@@ -385,6 +421,6 @@ export async function POST(request: Request) {
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return fail(message, 500);
   }
 }
