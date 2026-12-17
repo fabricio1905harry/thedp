@@ -5,6 +5,8 @@ import { parseCrop, type ImageCrop } from "@/lib/image-crop";
 import { colorKey, getColorResolver } from "@/lib/colors";
 import { localizedTitle } from "@/lib/product-title";
 import { localizedComposition } from "@/lib/product-language";
+import { createContentReader } from "@/lib/supabase/public";
+import { failRead, siteCached } from "@/lib/data-cache";
 import { matchSize, toSizeInfo, type SizeChartRow, type SizeInfo } from "@/lib/size-format";
 
 export interface CatalogProduct {
@@ -25,8 +27,13 @@ const hasDb = () => Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.
 
 async function getPublicProducts(limit = 50) {
   if (!hasDb()) return [];
-  const supabase = await createClient();
   const op = await currentOperation();
+  return readPublicProducts(op, limit);
+}
+
+// item 19: the public product list is the same for every visitor of an operation — cached on the storefront
+const readPublicProducts = siteCached(async (op: string, limit: number) => {
+  const { client: supabase } = await createContentReader();
   const build = (withOps: boolean) => {
     let q = supabase
       .from("products_public")
@@ -41,8 +48,9 @@ async function getPublicProducts(limit = 50) {
   };
   let res = await build(true);
   if (res.error) res = await build(false);
+  if (res.error) failRead(res.error.message);
   return res.data ?? [];
-}
+}, "public-products");
 
 interface PricedCatalogRow {
   id: string;
@@ -367,6 +375,29 @@ const SOLD_STATUSES = ["reserved", "paid", "processing", "shipped", "delivered"]
  * ranking behind Best Sellers. Supplier stock numbers are only used to
  * decide availability here — they are never sent to the buyer.
  */
+// item 19: variants (sizes/colors in stock) and sales ranking, aggregated and cached on the storefront
+const readCatalogFacets = siteCached(async (ids: string[]) => {
+  const service = createServiceRoleClient();
+  const [v, sold] = await Promise.all([
+    service.from("variants").select("product_id, size, color, stock").in("product_id", ids),
+    service
+      .from("order_items")
+      .select("product_id, qty, item_status, orders!inner ( status )")
+      .in("orders.status", SOLD_STATUSES)
+      .in("item_status", ["available", "requested"])
+      .limit(20000),
+  ]);
+  if (v.error || sold.error) failRead(v.error?.message ?? sold.error?.message ?? "facets");
+  const salesById: Record<string, number> = {};
+  for (const row of sold.data ?? []) {
+    if (row.product_id) salesById[row.product_id] = (salesById[row.product_id] ?? 0) + Number(row.qty);
+  }
+  return {
+    variants: (v.data ?? []) as { product_id: string; size: string | null; color: string | null; stock: number }[],
+    salesById,
+  };
+}, "catalog-facets");
+
 export async function getShopCatalog(approved: boolean): Promise<ShopProduct[]> {
   const [publicProducts, pricingMap] = await Promise.all([getPublicProducts(500), getPricingMap(approved)]);
   const base = publicProducts.map((row) => toCatalogProduct(row, pricingMap));
@@ -380,17 +411,8 @@ export async function getShopCatalog(approved: boolean): Promise<ShopProduct[]> 
   const sales = new Map<string, number>();
 
   try {
-    const service = createServiceRoleClient();
-    const [{ data: variants }, { data: sold }] = await Promise.all([
-      service.from("variants").select("product_id, size, color, stock").in("product_id", ids),
-      service
-        .from("order_items")
-        .select("product_id, qty, item_status, orders!inner ( status )")
-        .in("orders.status", SOLD_STATUSES)
-        .in("item_status", ["available", "requested"])
-        .limit(20000),
-    ]);
-    for (const v of variants ?? []) {
+    const { variants, salesById } = await readCatalogFacets(ids);
+    for (const v of variants) {
       if (Number(v.stock) <= 0) continue;
       inStock.add(v.product_id);
       if (v.size) (sizes.get(v.product_id) ?? sizes.set(v.product_id, new Set()).get(v.product_id)!).add(v.size);
@@ -398,9 +420,7 @@ export async function getShopCatalog(approved: boolean): Promise<ShopProduct[]> 
       const colorId = colorResolver.id(v.color);
       if (colorId) (colors.get(v.product_id) ?? colors.set(v.product_id, new Set()).get(v.product_id)!).add(colorId);
     }
-    for (const row of sold ?? []) {
-      if (row.product_id) sales.set(row.product_id, (sales.get(row.product_id) ?? 0) + Number(row.qty));
-    }
+    for (const [id, qty] of Object.entries(salesById)) sales.set(id, qty);
   } catch {
     // facets/ranking are best-effort; the catalog still renders
   }

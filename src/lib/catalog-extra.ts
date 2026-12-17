@@ -1,3 +1,5 @@
+import { createContentReader } from "@/lib/supabase/public";
+import { failRead, siteCached } from "@/lib/data-cache";
 import { cache } from "react";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { pickLocale } from "@/lib/cms-types";
@@ -219,12 +221,22 @@ export async function getProductBrand(productId: string): Promise<{ slug: string
 }
 
 // ----------------------------------------------------------- size chart
+const readSizeChartRows = siteCached(async () => {
+  const { client } = await createContentReader();
+  const { data, error } = await client.from("size_chart").select("*").eq("active", true).order("sort");
+  if (error) failRead(error.message);
+  return (data ?? []) as {
+    id: string; size_br: string; size_us: string | null; size_eu: string | null; letter: string | null;
+    aliases: string[] | null; bust_cm: string | null; waist_cm: string | null; hip_cm: string | null;
+    note_en: string | null; note_es: string | null; note_pt: string | null;
+  }[];
+}, "size-chart");
+
 export const getSizeChart = cache(async (locale: string): Promise<SizeChartRow[]> => {
   if (!hasDb()) return [];
   try {
-    const supabase = await createClient();
-    const { data } = await supabase.from("size_chart").select("*").order("sort");
-    return (data ?? []).map((r) => ({
+    const data = await readSizeChartRows();
+    return data.map((r) => ({
       id: r.id,
       size_br: r.size_br,
       size_us: r.size_us,

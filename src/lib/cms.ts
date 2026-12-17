@@ -1,4 +1,5 @@
 import { createContentReader } from "@/lib/supabase/public";
+import { failRead, siteCached } from "@/lib/data-cache";
 import { BLOCK_DEFS } from "@/lib/cms-blocks";
 import {
   mergeContent,
@@ -35,16 +36,20 @@ export interface EffectiveBlock {
   customised: boolean;
 }
 
+const readRowsCached = siteCached(async (scope: CmsScope): Promise<CmsRow[]> => {
+  const { client } = await createContentReader();
+  const { data, error } = await client
+    .from("cms_blocks")
+    .select("scope, block_key, active, sort, operations, content, partner, placement_start, placement_end")
+    .eq("scope", scope);
+  if (error) failRead(error.message);
+  return (data ?? []) as CmsRow[];
+}, "cms-rows");
+
 async function loadRows(scope: CmsScope): Promise<CmsRow[]> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return [];
   try {
-    const { client } = await createContentReader();
-    const { data, error } = await client
-      .from("cms_blocks")
-      .select("scope, block_key, active, sort, operations, content, partner, placement_start, placement_end")
-      .eq("scope", scope);
-    if (error) console.error("[cms] could not read cms_blocks:", error.message);
-    return (data ?? []) as CmsRow[];
+    return await readRowsCached(scope);
   } catch (err) {
     console.error("[cms] could not read cms_blocks:", err);
     return [];

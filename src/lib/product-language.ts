@@ -1,4 +1,12 @@
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { failRead, siteCached } from "@/lib/data-cache";
+
+const readCategoryRows = siteCached(async () => {
+  const supabase = createServiceRoleClient();
+  const { data, error } = await supabase.from("category_shipping_defaults").select("category, name_en, name_es");
+  if (error) failRead(error.message);
+  return data ?? [];
+}, "category-names");
 
 /**
  * Items 12 / 53: category, composition and description in the site language.
@@ -8,9 +16,7 @@ export async function getCategoryLabeler(locale: string): Promise<(category: str
   const labels = new Map<string, string>();
   if (locale === "en" || locale === "es") {
     try {
-      const supabase = createServiceRoleClient();
-      const { data } = await supabase.from("category_shipping_defaults").select("category, name_en, name_es");
-      for (const row of data ?? []) {
+      for (const row of await readCategoryRows()) {
         const label = (locale === "en" ? row.name_en : row.name_es) as string | null;
         if (row.category && label?.trim()) labels.set(String(row.category).trim().toLowerCase(), label.trim());
       }

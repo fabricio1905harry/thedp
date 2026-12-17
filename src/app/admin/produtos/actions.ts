@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { mirrorApprovedImages } from "@/lib/image-mirror";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { getCurrentStaff } from "@/lib/admin-auth";
 import { changedFields, isSyncableField, type SyncableField } from "@/lib/product-sync";
@@ -392,6 +394,9 @@ async function setImagesReviewStatusImpl(imageIds: string[], status: ReviewStatu
     .update({ review_status: status, reviewed_at: new Date().toISOString(), reviewed_by: staff.id })
     .in("id", ids);
   if (error) throw new Error(error.message);
+
+  // item 15: approved photos are copied to the TDP storage in the background
+  if (status === "approved") after(() => mirrorApprovedImages({ imageIds: ids }));
 
   // Approving photos on a product that has no MAIN IMAGE yet makes the first approved one
   // (lowest position) the cover, so the product can be published right after approval.
