@@ -248,7 +248,7 @@ export default async function OrderConfirmationPage({
                   {t("order.shippingCardTitle")}
                 </h3>
                 <p className="text-xs text-muted">
-                  {t("order.modalityLabel")} <strong className="text-foreground">{order.incoterm || "DDU"}</strong> {t("order.priorityFreight")}
+                  {t("order.modalityLabel")} <strong className="text-foreground">{order.incoterm === "DDP" || order.duties_mode === "prepaid" ? "DDP" : "DAP"}</strong> {t("order.priorityFreight")}
                 </p>
               </div>
             </div>
@@ -379,7 +379,11 @@ export default async function OrderConfirmationPage({
             <div className="flex justify-between gap-4">
               <span className="text-muted">{t("order.dutiesEstimate")}</span>
               <span className="font-medium text-right">
-                {chargesInformed ? formatCurrency(Number(order.duties_estimate), order.currency) : t("checkout.toBeInformed")}
+                {order.duties_mode !== "prepaid"
+                  ? t("checkout.dutiesOnDelivery")
+                  : chargesInformed
+                    ? formatCurrency(Number(order.duties_estimate), order.currency)
+                    : t("checkout.toBeInformed")}
               </span>
             </div>
             {chargesInformed && order.duties_mode && (

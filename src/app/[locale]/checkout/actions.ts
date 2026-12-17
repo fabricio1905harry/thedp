@@ -22,7 +22,6 @@ export interface PlaceOrderInput {
     qty: number;
     price: number;
   }>;
-  isDdp?: boolean;
   /** buyer's UI language (for the confirmation e-mail) */
   locale?: string;
   /** store the typed address in My Account → Addresses */
@@ -135,7 +134,8 @@ export async function placeOrderServerAction(
         currency: input.currency || "BRL",
         subtotal,
         total: subtotal,
-        incoterm: input.isDdp ? "DDP" : "DDU",
+        // DAP by default: duties paid by the buyer on delivery (DDP only when the TDP charges them)
+        incoterm: "DAP",
         shipping_address: address,
         // suggested packaging only, to help the TDP quote DHL
         quote_snapshot: {

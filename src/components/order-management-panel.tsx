@@ -616,7 +616,7 @@ const CHARGE_FIELDS: { key: keyof OrderChargesInput; column: keyof OrderSummary;
   { key: "otherDhlAmount", column: "other_dhl_amount", label: "Outras cobranças DHL" },
   { key: "insuranceAmount", column: "insurance_amount", label: "Seguro" },
   { key: "exportDeclarationAmount", column: "export_declaration_amount", label: "Declaração de exportação" },
-  { key: "dutiesTaxesAmount", column: "duties_taxes_amount", label: "Impostos de importação (DDP)" },
+  { key: "dutiesTaxesAmount", column: "duties_taxes_amount", label: "Impostos de importação (só se pré-pago, DDP)" },
   { key: "otherChargesAmount", column: "other_charges_amount", label: "Outras cobranças operacionais" },
 ];
 
@@ -626,7 +626,7 @@ const CHARGE_FIELDS: { key: keyof OrderChargesInput; column: keyof OrderSummary;
  */
 function ChargesPanel({ order, editable, pending, run, dutiesRule }: { order: OrderSummary; editable: boolean; pending: boolean; run: Run; dutiesRule: DutiesRuleInfo | null }) {
   const suggestedDuties = dutiesDefaultAmount(dutiesRule ? { default_pct: dutiesRule.pct } : null, Number(order.subtotal));
-  const [dutiesMode, setDutiesMode] = useState<DutiesMode>((order.duties_mode as DutiesMode | null) ?? dutiesRule?.mode ?? "prepaid");
+  const [dutiesMode, setDutiesMode] = useState<DutiesMode>((order.duties_mode as DutiesMode | null) ?? dutiesRule?.mode ?? "upon_import");
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       CHARGE_FIELDS.map((f) => [
@@ -642,7 +642,11 @@ function ChargesPanel({ order, editable, pending, run, dutiesRule }: { order: Or
   const [deliveryDays, setDeliveryDays] = useState(order.delivery_days ? String(order.delivery_days) : "");
   const [note, setNote] = useState(order.charges_note ?? "");
   const pkg = order.quote_snapshot?.packaging;
-  const charges = CHARGE_FIELDS.reduce((sum, f) => sum + Number(values[f.key] || 0), 0);
+  // DAP: duties are paid by the buyer on delivery, so they never add to what the TDP charges
+  const charges = CHARGE_FIELDS.reduce(
+    (sum, f) => sum + (f.key === "dutiesTaxesAmount" && dutiesMode !== "prepaid" ? 0 : Number(values[f.key] || 0)),
+    0
+  );
 
   return (
     <section id="charges" className="border border-border p-4">

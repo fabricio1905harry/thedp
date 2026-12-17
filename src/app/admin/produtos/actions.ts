@@ -30,6 +30,11 @@ async function setProductStatusImpl(
         "Para publicar, o produto precisa de pelo menos 1 imagem APROVADA definida como IMAGEM PRINCIPAL/CAPA. Imagens pendentes não bloqueiam a publicação."
       );
     }
+    if (error.message.includes("PUBLISH_REQUIRES_SIZE")) {
+      throw new Error(
+        "Para publicar, o produto precisa de pelo menos 1 TAMANHO com ESTOQUE maior que zero. Confira as variantes do produto."
+      );
+    }
     throw new Error(error.message);
   }
   revalidatePath("/admin/produtos");

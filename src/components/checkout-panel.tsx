@@ -46,10 +46,9 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
   const minimumBlocked = commercial.shortfalls.length > 0;
   const volumeDiscount = commercial.volume.enabled ? commercial.volume.discountTotal : 0;
 
-  // Orders are DDP (duties prepaid). Freight and import duties are NOT
-  // calculated here: the TDP informs them after confirming stock with the
-  // supplier, before releasing the Confirmed Order for payment.
-  const isDdp = true;
+  // Orders are DAP by default (item 4, 14/12): import duties are paid by the
+  // buyer to the carrier on delivery. Freight is NOT calculated here: the TDP
+  // informs it after confirming stock, before releasing the order for payment.
 
   const first = addresses[0];
   const [selectedAddressId, setSelectedAddressId] = useState(first?.id ?? "new");
@@ -144,7 +143,6 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
         customAddress,
         currency,
         items: cartItems,
-        isDdp,
         locale,
         // a saved address is reused as is; a typed one can be saved
         saveAddress: selectedAddressId === "new" ? saveAddress : false,
@@ -346,14 +344,10 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
             </div>
           </div>
 
-          {/* DDP is mandatory in every locale — fixed, non-toggleable, and
-              its estimate always shows in the order summary below. */}
+          {/* DAP: duties are paid on delivery — information only, no checkbox. */}
           <div className="pt-4">
-            <p className="flex items-start gap-2.5 text-xs text-foreground">
-              <input type="checkbox" checked readOnly disabled className="mt-0.5 accent-accent" />
-              <span>
-                <strong>{t("ddpTitle")}</strong> — {t("ddpDescriptionMandatory")}
-              </span>
+            <p className="text-xs text-foreground">
+              <strong>{t("ddpTitle")}</strong> — {t("ddpDescriptionMandatory")}
             </p>
           </div>
         </div>
@@ -407,7 +401,7 @@ export function CheckoutPanel({ addresses, defaults }: { addresses: Address[]; d
 
           <div className="flex justify-between text-muted">
             <span>{t("ddpEstimateLabel")}</span>
-            <span className="font-medium text-foreground text-right">{t("toBeInformed")}</span>
+            <span className="font-medium text-foreground text-right">{t("dutiesOnDelivery")}</span>
           </div>
 
           <div className="flex justify-between pt-3 border-t border-border font-serif text-lg font-bold text-foreground">

@@ -108,9 +108,10 @@ async function setOrderChargesImpl(orderId: string, input: OrderChargesInput) {
     demand_surcharge_amount: n(input.demandSurchargeAmount),
     export_declaration_amount: n(input.exportDeclarationAmount),
     other_dhl_amount: n(input.otherDhlAmount),
-    duties_taxes_amount: n(input.dutiesTaxesAmount),
+    // DAP (default): the buyer pays duties to the carrier on delivery, so the TDP charges none
+    duties_taxes_amount: input.dutiesMode === "prepaid" ? n(input.dutiesTaxesAmount) : 0,
     other_charges_amount: n(input.otherChargesAmount),
-    duties_mode: input.dutiesMode ?? null,
+    duties_mode: input.dutiesMode ?? "upon_import",
     delivery_days: input.deliveryDays && input.deliveryDays > 0 ? Math.round(input.deliveryDays) : null,
     charges_note: input.note.trim() || null,
     charges_informed_at: new Date().toISOString(),
